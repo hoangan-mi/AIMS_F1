@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIMS | Thêm tài sản mới</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+<style>
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 18px 20px;
+    width: 100%;
+}
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.form-group.full-width {
+    grid-column: 1 / -1;
+}
+.form-group label {
+    font-size: 13px;
+    font-weight: 700;
+    color: #344257;
+}
+.form-group label .required {
+    color: #e14b4b;
+    margin-left: 2px;
+}
+.form-group input, .form-group select, .form-group textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+.form-group .help-text {
+    font-size: 11px;
+    color: #718096;
+}
+.form-actions {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-top: 24px;
+    grid-column: 1 / -1;
+}
+.preview-box {
+    grid-column: 1 / -1;
+    background: #f8fafc;
+    border: 1.5px dashed #cbd5e1;
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-top: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: all 0.2s ease;
+}
+.preview-box.valid {
+    background: #f0fdf4;
+    border-color: #86efac;
+}
+.preview-box.warning {
+    background: #fef2f2;
+    border-color: #fca5a5;
+}
+.preview-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e293b;
+}
+.preview-status {
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-weight: 600;
+}
+.status-badge-ok {
+    background: #dcfce7;
+    color: #166534;
+}
+.status-badge-err {
+    background: #fee2e2;
+    color: #991b1b;
+}
+.preview-content {
+    font-family: "Courier New", Courier, monospace;
+    font-size: 13px;
+    color: #334155;
+    word-break: break-all;
+}
+.success-banner {
+    background: #ecfdf5;
+    border: 1.5px solid #10b981;
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin-bottom: 24px;
+    color: #064e3b;
+}
+.btn-print-qr {
+    background: #2563eb !important;
+    color: #ffffff !important;
+    text-decoration: none;
+    font-weight: 700;
+    box-shadow: 0 2px 6px rgba(37,99,235,0.3);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.btn-print-qr:hover {
+    background: #1d4ed8 !important;
+}
+</style>
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar">
+  <div class="brand">
+    <span class="brand-mark">UTT</span>
+    <span class="brand-copy"><strong>AIMS</strong><small>ASSET INTELLIGENCE</small></span>
+  </div>
+  <a href="/">⌂ &nbsp;Tổng quan</a>
+  <a href="/assets">▣ &nbsp;Danh sách tài sản</a>
+  <a href="/scan">◉ &nbsp;Quét QR</a>
+  <a href="/history">◷ &nbsp;Lịch sử quét</a>
+  <a href="/abnormal">⚠ &nbsp;Tài sản bất thường</a>
+  {% if session.role in ['admin', 'manager'] %}
+  <a class="active" href="/asset/add">＋ &nbsp;Thêm tài sản</a>
+  <a href="/liquidated-assets">⊘ &nbsp;Tài sản thanh lý</a>
+  <a href="/password-requests">📋 &nbsp;Yêu cầu mật khẩu</a>
+  <a href="/admin/qr-management">🖨 &nbsp;Quản lý & In lại QR</a>
+  {% endif %}
+  {% if session.role == 'admin' %}
+  <a href="/admin/users">👥 &nbsp;Quản lý tài khoản</a>
+  <a href="/admin/reports">📊 &nbsp;Báo cáo tổng hợp</a>
+  <a href="/admin/assignments">📌 &nbsp;Phân công kiểm kê</a>
+  {% endif %}
+  <a href="/my-reports">🛠 &nbsp;Báo hỏng của tôi</a>
+  <a href="/track-report">🔍 &nbsp;Tra cứu báo hỏng</a>
+  <a href="/profile">👤 &nbsp;Thông tin tài khoản</a>
+  <a href="/change-password">🔑 &nbsp;Đổi mật khẩu</a>
+  <div class="logout"><a href="/logout">↪ &nbsp;Đăng xuất</a></div>
+</aside>
+
+<main class="content">
+  <p class="page-eyebrow">Quản trị danh mục</p>
+  <h1>Thêm tài sản mới</h1>
+  <p class="subtitle">Khởi tạo nhanh từng thiết bị hoặc hàng loạt theo số lượng. Hệ thống tự động sinh mã QR định danh và kiểm tra chống trùng lặp.</p>
+
+  {% if error %}
+  <div class="notice notice-danger" style="margin-bottom:20px;">
+    ⚠️ {{ error }}
+  </div>
+  {% endif %}
+
+  {% if created_assets %}
+  <div class="success-banner">
+    <div style="font-size: 17px; font-weight: 800; margin-bottom: 8px;">
+      ✔ {{ success or "Đã xác nhận tạo thành công tài sản mới!" }}
+    </div>
+    <div style="font-size: 13.5px; line-height: 1.6; margin-bottom: 16px;">
+      Đã lưu <strong>{{ created_assets|length }}</strong> thiết bị vào hệ thống.
+      {% if created_assets|length > 1 %}
+        Dải mã từ <code>{{ created_assets[0] }}</code> đến <code>{{ created_assets[-1] }}</code>.
+      {% else %}
+        Mã định danh: <code>{{ created_assets[0] }}</code>.
+      {% endif %}
+      Mã QR định danh đã sẵn sàng để quét hoặc in ngay.
+    </div>
+    <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+      <a href="/admin/qr/print?ids={{ created_assets|join(',') }}" target="_blank" class="btn btn-print-qr">
+        🖨 In ngay {{ created_assets|length }} tem QR vừa tạo
+      </a>
+      {% if form_data.get('Room') %}
+      <a href="/assets?search={{ form_data.get('Room') }}" class="btn secondary" style="text-decoration:none;">
+        ▣ Xem danh sách phòng {{ form_data.get('Room') }}
+      </a>
+      {% else %}
+      <a href="/assets" class="btn secondary" style="text-decoration:none;">
+        ▣ Xem danh sách tài sản
+      </a>
+      {% endif %}
+      <a href="/asset/add" class="btn secondary" style="text-decoration:none;">
+        ＋ Tiếp tục thêm tài sản khác
+      </a>
+    </div>
+  </div>
+  {% elif success %}
+  <div class="notice notice-success" style="margin-bottom:20px;">
+    ✔ {{ success }}
+  </div>
+  {% endif %}
+
+  <section class="card" style="max-width:960px">
+    <form method="POST" id="assetForm" style="display:block">
+      <div class="form-grid">
+        <!-- Số lượng cần tạo -->
+        <div class="form-group">
+          <label>Số lượng cần tạo<span class="required">*</span></label>
+          <input type="number" name="quantity" id="quantityInput" value="{{ form_data.get('quantity', '1') }}" min="1" max="200" required>
+          <span class="help-text">Nhập 1 để tạo lẻ, hoặc 2-200 (ví dụ: 15 cái mic, 30 bàn...)</span>
+        </div>
+
+        <!-- Loại / Tên tài sản -->
+        <div class="form-group">
+          <label>Loại / Tên tài sản<span class="required">*</span></label>
+          <input type="text" name="Type_asset" id="typeAssetInput" value="{{ form_data.get('Type_asset', '') }}" placeholder="Ví dụ: Micro không dây, Desk( 2 seats), Smart TV..." required>
+          <span class="help-text">Tên danh mục hoặc loại trang thiết bị</span>
+        </div>
+
+        <!-- Mã loại (Id_type) -->
+        <div class="form-group">
+          <label>Mã loại (Id_type)</label>
+          <input type="text" name="Id_type" id="idTypeInput" value="{{ form_data.get('Id_type', '') }}" placeholder="Ví dụ: MIC, TB, TV, BGV, BP...">
+          <span class="help-text">Ký hiệu viết tắt nhóm tài sản (dùng cấu thành mã định danh)</span>
+        </div>
+
+        <!-- Tòa nhà -->
+        <div class="form-group">
+          <label>Tòa nhà (Auditorium)</label>
+          <input type="text" name="Auditorium" id="auditoriumInput" value="{{ form_data.get('Auditorium', 'A2') }}" placeholder="Ví dụ: A2, A1, B3...">
+        </div>
+
+        <!-- Tầng -->
+        <div class="form-group">
+          <label>Tầng (Floor)</label>
+          <input type="text" name="Floor" id="floorInput" value="{{ form_data.get('Floor', '1') }}" placeholder="Ví dụ: 1, 2, 3...">
+        </div>
+
+        <!-- Phòng -->
+        <div class="form-group">
+          <label>Phòng (Room)</label>
+          <input type="text" name="Room" id="roomInput" value="{{ form_data.get('Room', '') }}" placeholder="Ví dụ: 101, 202, HT...">
+        </div>
+
+        <!-- Số thứ tự bắt đầu -->
+        <div class="form-group">
+          <label>Số thứ tự bắt đầu (Tùy chọn)</label>
+          <input type="number" name="Ordinal_number" id="ordinalInput" value="{{ form_data.get('Ordinal_number', '') }}" min="1" placeholder="Để trống để tự động lấy số tiếp theo">
+          <span class="help-text">Để trống để hệ thống tự dò STT lớn nhất hiện có và tăng dần</span>
+        </div>
+
+        <!-- Mã tài sản mẫu / quy tắc -->
+        <div class="form-group">
+          <label>Mã tài sản mẫu (ID - Tùy chọn)</label>
+          <input type="text" name="ID_assets" id="idAssetsInput" value="{{ form_data.get('ID_assets', '') }}" placeholder="Để trống để tự sinh chuẩn: A2-01-0101-MIC-01">
+          <span class="help-text">Để trống để sinh theo chuẩn, hoặc nhập mã mẫu để hệ thống tăng số đuôi</span>
+        </div>
+
+        <!-- Khung xem trước mã tự sinh và kiểm tra trùng -->
+        <div class="preview-box" id="previewBox">
+          <div class="preview-header">
+            <span>📋 Dự kiến mã định danh sẽ tạo</span>
+            <span class="preview-status status-badge-ok" id="previewStatus">Đang kiểm tra...</span>
+          </div>
+          <div class="preview-content" id="previewContent">
+            Nhập thông tin phòng và mã loại để xem trước dải mã.
+          </div>
+        </div>
+
+        <!-- Năm trang bị -->
+        <div class="form-group">
+          <label>Năm trang bị (Year)</label>
+          <input type="number" name="Year" value="{{ form_data.get('Year', '') }}" min="1990" max="2100" placeholder="Ví dụ: 2024">
+        </div>
+
+        <!-- Xuất xứ -->
+        <div class="form-group">
+          <label>Xuất xứ (Origin)</label>
+          <input type="text" name="Origin" value="{{ form_data.get('Origin', 'Việt Nam') }}" placeholder="Ví dụ: Việt Nam, Trung Quốc...">
+        </div>
+
+        <!-- Tình trạng -->
+        <div class="form-group">
+          <label>Tình trạng (Status)</label>
+          <select name="Status">
+            <option value="Đang hoạt động" {% if form_data.get('Status') == 'Đang hoạt động' %}selected{% endif %}>Đang hoạt động</option>
+            <option value="Cần sửa chữa" {% if form_data.get('Status') == 'Cần sửa chữa' %}selected{% endif %}>Cần sửa chữa</option>
+            <option value="Hỏng" {% if form_data.get('Status') == 'Hỏng' %}selected{% endif %}>Hỏng</option>
+            <option value="Đang bảo trì" {% if form_data.get('Status') == 'Đang bảo trì' %}selected{% endif %}>Đang bảo trì</option>
+            <option value="Chờ thanh lý" {% if form_data.get('Status') == 'Chờ thanh lý' %}selected{% endif %}>Chờ thanh lý</option>
+          </select>
+        </div>
+
+        <!-- Điểm ATS gốc -->
+        <div class="form-group">
+          <label>Điểm ATS gốc (0 - 100)</label>
+          <input type="number" name="ATS" value="{{ form_data.get('ATS', '100') }}" min="0" max="100" placeholder="100">
+          <span class="help-text">Chỉ số chất lượng ban đầu (mặc định 100)</span>
+        </div>
+
+        <!-- Ghi chú -->
+        <div class="form-group full-width">
+          <label>Ghi chú (Notes)</label>
+          <input type="text" name="Notes" value="{{ form_data.get('Notes', '') }}" placeholder="Ghi chú thêm về vị trí, tính chất sử dụng...">
+        </div>
+
+        <!-- Mô tả chi tiết -->
+        <div class="form-group full-width">
+          <label>Mô tả chi tiết (Description)</label>
+          <textarea name="Description" rows="3" placeholder="Mô tả công năng sử dụng, đặc điểm kỹ thuật...">{{ form_data.get('Description', '') }}</textarea>
+        </div>
+
+        <!-- Nút hành động -->
+        <div class="form-actions">
+          <button type="submit" class="btn primary" id="btnSubmit">✔ Xác nhận tạo</button>
+          <a href="/assets" class="btn secondary">Hủy bỏ</a>
+        </div>
+      </div>
+    </form>
+  </section>
+</main>
+</div>
+
+<script>
+(function() {
+  const qtyInput = document.getElementById('quantityInput');
+  const typeInput = document.getElementById('typeAssetInput');
+  const idTypeInput = document.getElementById('idTypeInput');
+  const audInput = document.getElementById('auditoriumInput');
+  const floorInput = document.getElementById('floorInput');
+  const roomInput = document.getElementById('roomInput');
+  const ordInput = document.getElementById('ordinalInput');
+  const idAssetsInput = document.getElementById('idAssetsInput');
+  const previewBox = document.getElementById('previewBox');
+  const previewStatus = document.getElementById('previewStatus');
+  const previewContent = document.getElementById('previewContent');
+  const btnSubmit = document.getElementById('btnSubmit');
+
+  let debounceTimer = null;
+
+  function updatePreview() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(async function() {
+      const qty = parseInt(qtyInput.value) || 1;
+      const room = (roomInput.value || '').trim();
+      const aud = (audInput.value || '').trim();
+      const floor = (floorInput.value || '').trim();
+      const idType = (idTypeInput.value || '').trim();
+      const ord = (ordInput.value || '').trim();
+      const tmpl = (idAssetsInput.value || '').trim();
+
+      const params = new URLSearchParams({
+        quantity: qty,
+        room: room,
+        auditorium: aud,
+        floor: floor,
+        id_type: idType,
+        start_ord: ord,
+        id_template: tmpl
+      });
+
+      try {
+        const res = await fetch('/api/assets/suggest-ids?' + params.toString());
+        if (!res.ok) return;
+        const data = await res.json();
+
+        if (data.suggested_ids && data.suggested_ids.length > 0) {
+          const ids = data.suggested_ids;
+          let text = '';
+          if (ids.length === 1) {
+            text = 'Mã sẽ tạo: <strong>' + ids[0] + '</strong> (STT: ' + data.start_ord + ')';
+          } else if (ids.length <= 4) {
+            text = 'Mã sẽ tạo (' + ids.length + ' cái): <strong>' + ids.join(', ') + '</strong>';
+          } else {
+            text = 'Mã sẽ tạo (' + ids.length + ' cái): <strong>' + ids[0] + '</strong> ➔ <strong>' + ids[ids.length - 1] + '</strong> (STT từ ' + data.start_ord + ' đến ' + (data.start_ord + ids.length - 1) + ')';
+          }
+
+          if (data.has_duplicate) {
+            previewBox.className = 'preview-box warning';
+            previewStatus.className = 'preview-status status-badge-err';
+            previewStatus.textContent = 'Trùng ' + data.duplicates.length + ' mã trong CSDL';
+            text += '<br><span style="color:#b91c1c;font-weight:600;">⚠️ Mã trùng: ' + data.duplicates.slice(0, 3).join(', ') + (data.duplicates.length > 3 ? '...' : '') + '. Hệ thống khuyến nghị điều chỉnh lại STT bắt đầu!</span>';
+          } else {
+            previewBox.className = 'preview-box valid';
+            previewStatus.className = 'preview-status status-badge-ok';
+            previewStatus.textContent = '✔ Hợp lệ (Không trùng)';
+          }
+
+          previewContent.innerHTML = text;
+        }
+      } catch (err) {
+        // Silent catch on network error
+      }
+    }, 250);
+  }
+
+  [qtyInput, idTypeInput, audInput, floorInput, roomInput, ordInput, idAssetsInput].forEach(function(el) {
+    if (el) {
+      el.addEventListener('input', updatePreview);
+      el.addEventListener('change', updatePreview);
+    }
+  });
+
+  // Tự động suy luận Mã loại (Id_type) nếu người dùng gõ tên thiết bị phổ biến
+  if (typeInput && idTypeInput) {
+    typeInput.addEventListener('blur', function() {
+      if (!idTypeInput.value) {
+        const val = typeInput.value.toLowerCase();
+        if (val.includes('mic')) idTypeInput.value = 'MIC';
+        else if (val.includes('desk') || val.includes('bàn')) idTypeInput.value = 'TB';
+        else if (val.includes('chair') || val.includes('ghế')) idTypeInput.value = 'GGV';
+        else if (val.includes('tv') || val.includes('tivi')) idTypeInput.value = 'TV';
+        else if (val.includes('điều hòa') || val.includes('ac')) idTypeInput.value = 'AC';
+        else if (val.includes('quạt') || val.includes('fan')) idTypeInput.value = 'QT';
+        else if (val.includes('bảng') || val.includes('chalk')) idTypeInput.value = 'BP';
+        else if (val.includes('máy tính') || val.includes('pc')) idTypeInput.value = 'PC';
+        updatePreview();
+      }
+    });
+  }
+
+  // Khởi động xem trước ban đầu
+  updatePreview();
+})();
+</script>
+</body>
+</html>

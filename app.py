@@ -1,5 +1,6 @@
 from flask import Flask, render_template, request, redirect, session, url_for, send_file, jsonify, flash
 import sqlite3
+import re
 import os
 import io
 import smtplib
@@ -1283,12 +1284,120 @@ def assets():
     return render_template("assets.html", assets=result)
 
 
+def generate_asset_id(auditorium, floor, room, id_type, ordinal_num, custom_template=""):
+    """
+    Sinh mã ID tài sản chuẩn:
+    Nếu custom_template có chứa mẫu, giữ tiền tố và tăng số đuôi.
+    Nếu không có, theo chuẩn: {Auditorium}-{Floor:02d}-{Room:04d}-{Id_type}-{ordinal_num:02d}
+    """
+    aud = (auditorium or "TS").strip().upper()
+
+    flr_raw = (floor or "").strip()
+    flr_digits = re.sub(r"\D", "", flr_raw)
+    flr_str = f"{int(flr_digits):02d}" if flr_digits else (flr_raw or "01")
+
+    rm_clean = (room or "").strip()
+    if rm_clean.isdigit():
+        room_str = f"{int(rm_clean):04d}"
+    else:
+        room_str = rm_clean or "0000"
+
+    type_code = (id_type or "TB").strip().upper()
+
+    if custom_template:
+        tmpl = custom_template.strip()
+        m = re.match(r"^(.*?[^\d])(\d+)$", tmpl)
+        if m:
+            prefix = m.group(1)
+            old_num_str = m.group(2)
+            pad_len = max(2, len(old_num_str))
+            return f"{prefix}{ordinal_num:0{pad_len}d}"
+        elif tmpl.isdigit():
+            pad_len = max(2, len(tmpl))
+            return f"{aud}-{flr_str}-{room_str}-{type_code}-{ordinal_num:0{pad_len}d}"
+        else:
+            return f"{tmpl}-{ordinal_num:02d}"
+
+    return f"{aud}-{flr_str}-{room_str}-{type_code}-{ordinal_num:02d}"
+
+
+def get_next_ordinal_number(conn, room, id_type, auditorium="", floor=""):
+    """
+    Tìm số thứ tự tiếp theo của một loại tài sản trong phòng/tòa để chống trùng mã.
+    """
+    rows = conn.execute("""
+        SELECT Ordinal_number, ID_assets FROM assets 
+        WHERE is_deleted = 0 
+        AND (LOWER(TRIM(Room)) = LOWER(TRIM(?)) OR ? = '')
+        AND (LOWER(TRIM(Id_type)) = LOWER(TRIM(?)) OR ? = '')
+    """, (room or "", room or "", id_type or "", id_type or "")).fetchall()
+
+    max_ord = 0
+    for r in rows:
+        ord_val = r["Ordinal_number"]
+        aid = r["ID_assets"] or ""
+        if ord_val is not None:
+            m_ord = re.search(r"\d+", str(ord_val))
+            if m_ord:
+                max_ord = max(max_ord, int(m_ord.group(0)))
+        m_id = re.search(r"(\d+)$", aid.strip())
+        if m_id:
+            max_ord = max(max_ord, int(m_id.group(1)))
+
+    return max_ord + 1
+
+
+@app.route("/api/assets/suggest-ids")
+@require_role(["admin", "manager"])
+def api_suggest_asset_ids():
+    """API hỗ trợ xem trước danh sách ID sẽ tạo và kiểm tra trùng lặp thời gian thực."""
+    room = request.args.get("room", "").strip()
+    auditorium = request.args.get("auditorium", "").strip()
+    floor = request.args.get("floor", "").strip()
+    id_type = request.args.get("id_type", "").strip()
+    custom_template = request.args.get("id_template", "").strip()
+
+    try:
+        quantity = int(request.args.get("quantity", 1))
+    except (ValueError, TypeError):
+        quantity = 1
+    quantity = max(1, min(quantity, 200))
+
+    start_ord_param = request.args.get("start_ord", "").strip()
+
+    with get_db() as conn:
+        if start_ord_param.isdigit() and int(start_ord_param) > 0:
+            start_ord = int(start_ord_param)
+        else:
+            start_ord = get_next_ordinal_number(conn, room, id_type, auditorium, floor)
+
+        suggested = []
+        duplicates = []
+        for i in range(quantity):
+            ord_num = start_ord + i
+            aid = generate_asset_id(auditorium, floor, room, id_type, ord_num, custom_template)
+            existing = conn.execute("SELECT 1 FROM assets WHERE LOWER(ID_assets) = LOWER(?)", (aid,)).fetchone()
+            suggested.append(aid)
+            if existing:
+                duplicates.append(aid)
+
+        return jsonify({
+            "start_ord": start_ord,
+            "quantity": quantity,
+            "suggested_ids": suggested,
+            "duplicates": duplicates,
+            "has_duplicate": len(duplicates) > 0
+        })
+
+
 @app.route("/asset/add", methods=["GET", "POST"])
 @require_role(["admin", "manager"])
 def add_asset():
     error = None
     success = None
+    created_assets = []
     form_data = {
+        "quantity": "1",
         "ID_assets": "",
         "Auditorium": "",
         "Floor": "",
@@ -1308,52 +1417,108 @@ def add_asset():
         for key in form_data.keys():
             form_data[key] = request.form.get(key, "").strip()
 
-        asset_id = form_data["ID_assets"]
-        if not asset_id:
-            error = "Vui lòng nhập Mã tài sản (ID)."
-        elif not form_data["Type_asset"]:
+        try:
+            quantity = int(form_data.get("quantity") or 1)
+        except (ValueError, TypeError):
+            quantity = 1
+        quantity = max(1, min(quantity, 200))
+
+        if not form_data["Type_asset"]:
             error = "Vui lòng nhập Loại / Tên tài sản."
         else:
             with get_db() as conn:
-                existing = conn.execute("SELECT 1 FROM assets WHERE LOWER(ID_assets) = LOWER(?)", (asset_id,)).fetchone()
-                if existing:
-                    error = f"Mã tài sản '{asset_id}' đã tồn tại trong CSDL SQLite. Vui lòng chọn mã khác."
+                # Xác định số thứ tự bắt đầu
+                ord_input = form_data.get("Ordinal_number", "").strip()
+                if ord_input.isdigit() and int(ord_input) > 0:
+                    start_ord = int(ord_input)
+                else:
+                    start_ord = get_next_ordinal_number(
+                        conn,
+                        form_data.get("Room", ""),
+                        form_data.get("Id_type", ""),
+                        form_data.get("Auditorium", ""),
+                        form_data.get("Floor", "")
+                    )
+
+                items_to_create = []
+                duplicate_ids = []
+
+                user_id = form_data.get("ID_assets", "").strip()
+
+                for i in range(quantity):
+                    ord_num = start_ord + i
+                    if quantity == 1 and user_id and not user_id.endswith(tuple("0123456789")):
+                        aid = user_id
+                    else:
+                        aid = generate_asset_id(
+                            form_data.get("Auditorium", ""),
+                            form_data.get("Floor", ""),
+                            form_data.get("Room", ""),
+                            form_data.get("Id_type", ""),
+                            ord_num,
+                            user_id if ("-" in user_id or any(c.isdigit() for c in user_id)) else ""
+                        )
+
+                    existing = conn.execute("SELECT 1 FROM assets WHERE LOWER(ID_assets) = LOWER(?)", (aid,)).fetchone()
+                    if existing:
+                        duplicate_ids.append(aid)
+                    items_to_create.append((aid, ord_num))
+
+                if duplicate_ids:
+                    if len(duplicate_ids) == 1:
+                        error = f"Mã tài sản '{duplicate_ids[0]}' đã tồn tại trong CSDL SQLite. Vui lòng đổi số thứ tự hoặc phòng để tránh trùng lặp."
+                    else:
+                        dup_sample = ", ".join(duplicate_ids[:3]) + ("..." if len(duplicate_ids) > 3 else "")
+                        error = f"Phát hiện {len(duplicate_ids)} mã tài sản bị trùng trong CSDL ({dup_sample}). Vui lòng điều chỉnh lại số thứ tự bắt đầu."
                 else:
                     try:
                         ats_val = int(form_data.get("ATS") or 100)
-                    except:
+                    except (ValueError, TypeError):
                         ats_val = 100
                     try:
                         year_val = int(form_data.get("Year") or datetime.now().year)
-                    except:
+                    except (ValueError, TypeError):
                         year_val = datetime.now().year
 
-                    conn.execute("""
-                        INSERT INTO assets (
-                            ID_assets, Auditorium, Floor, Room, Type_asset,
-                            Id_type, Ordinal_number, Notes, Description,
-                            Year, Origin, Status, ATS, is_deleted, created_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
-                    """, (
-                        asset_id,
-                        form_data["Auditorium"],
-                        form_data["Floor"],
-                        form_data["Room"],
-                        form_data["Type_asset"],
-                        form_data["Id_type"],
-                        form_data["Ordinal_number"],
-                        form_data["Notes"],
-                        form_data["Description"],
-                        year_val,
-                        form_data["Origin"],
-                        form_data["Status"],
-                        ats_val,
-                        datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                    ))
-                    conn.commit()
-                    return redirect(url_for("asset_detail", asset_id=asset_id))
+                    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    return render_template("asset_add.html", form_data=form_data, error=error, success=success)
+                    created_ids = []
+                    for aid, ord_num in items_to_create:
+                        conn.execute("""
+                            INSERT INTO assets (
+                                ID_assets, Auditorium, Floor, Room, Type_asset,
+                                Id_type, Ordinal_number, Notes, Description,
+                                Year, Origin, Status, ATS, is_deleted, created_at
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                        """, (
+                            aid,
+                            form_data["Auditorium"],
+                            form_data["Floor"],
+                            form_data["Room"],
+                            form_data["Type_asset"],
+                            form_data["Id_type"],
+                            str(ord_num),
+                            form_data["Notes"],
+                            form_data["Description"],
+                            year_val,
+                            form_data["Origin"],
+                            form_data["Status"],
+                            ats_val,
+                            now_str
+                        ))
+                        created_ids.append(aid)
+                    conn.commit()
+
+                    success = f"Đã xác nhận tạo thành công {len(created_ids)} tài sản mới!"
+                    created_assets = created_ids
+
+    return render_template(
+        "asset_add.html",
+        form_data=form_data,
+        error=error,
+        success=success,
+        created_assets=created_assets
+    )
 
 
 @app.route("/asset/<asset_id>/edit", methods=["GET", "POST"])
