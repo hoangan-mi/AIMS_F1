@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AIMS | Tra cứu tiến độ báo hỏng</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <style>
+    .track-container {
+      max-width: 720px;
+      margin: 30px auto;
+      padding: 0 16px;
+    }
+    .search-box {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.04);
+      margin-bottom: 24px;
+    }
+    .search-form {
+      display: flex;
+      gap: 10px;
+    }
+    .search-form input {
+      flex: 1;
+      font-size: 15px;
+      padding: 12px 16px;
+      font-family: monospace;
+      letter-spacing: 0.5px;
+    }
+    
+    .report-card {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+      animation: rise 0.3s ease;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .status-received { background: #fef3c7; color: #b45309; }
+    .status-progress { background: #e0f2fe; color: #0369a1; }
+    .status-resolved { background: #dcfce7; color: #15803d; }
+    .status-rejected { background: #fee2e2; color: #dc2626; }
+
+    /* Stepper */
+    .stepper-container {
+      margin: 20px 0;
+      padding: 16px 18px;
+      background: #f8fafc;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+    }
+    .stepper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+    }
+    .stepper-step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      z-index: 2;
+      flex: 1;
+    }
+    .step-circle {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      color: #64748b;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+    .stepper-step.completed .step-circle { background: #10b981; color: white; }
+    .stepper-step.current .step-circle { background: #f97316; color: white; box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.2); }
+    .stepper-step.rejected .step-circle { background: #ef4444; color: white; }
+    .step-label { font-size: 11px; font-weight: 700; color: #64748b; text-align: center; }
+    .stepper-step.completed .step-label, .stepper-step.current .step-label { color: #0f172a; }
+    .stepper-line { position: absolute; top: 16px; left: 12%; right: 12%; height: 3px; background: #cbd5e1; z-index: 1; }
+
+    .feedback-box {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-top: 16px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .feedback-box.rejected { background: #fef2f2; border-color: #fecaca; }
+  </style>
+</head>
+<body>
+
+<header style="background:white;border-bottom:1px solid var(--line);padding:14px 24px;display:flex;justify-content:space-between;align-items:center;">
+  <div class="brand" style="border:0;padding:0;margin:0;">
+    <span class="brand-mark">UTT</span>
+    <span class="brand-copy"><strong>AIMS</strong><small>KHOA CÔNG TRÌNH</small></span>
+  </div>
+  <div style="display:flex;gap:12px;">
+    {% if session.username %}
+      <a href="/" class="btn secondary" style="padding:7px 14px;font-size:13px;">⌂ Về Trang chủ</a>
+      <a href="/my-reports" class="btn secondary" style="padding:7px 14px;font-size:13px;">🛠 Báo hỏng của tôi</a>
+    {% else %}
+      <a href="/login" class="btn secondary" style="padding:7px 14px;font-size:13px;">🔑 Đăng nhập</a>
+    {% endif %}
+  </div>
+</header>
+
+<div class="track-container">
+  <div style="text-align:center;margin-bottom:24px;">
+    <span style="font-size:36px;">🔍</span>
+    <h1 style="font-size:26px;margin:8px 0;">Tra cứu tiến độ xử lý báo hỏng</h1>
+    <p style="color:#64748b;font-size:14px;margin:0;">Nhập mã báo cáo sự cố (ví dụ: <code>BH-20261126-XXXX</code>) hoặc Mã tài sản dán trên thiết bị để theo dõi.</p>
+  </div>
+
+  <div class="search-box">
+    <form class="search-form" method="GET" action="/track-report">
+      <input type="text" name="code" value="{{ query or '' }}" placeholder="Ví dụ: BH-20261126-7821 hoặc A2-01-0101-TB-01" required autofocus>
+      <button type="submit" class="btn primary">Tra cứu ngay</button>
+    </form>
+  </div>
+
+  {% if not_found %}
+  <div class="notice notice-danger" style="margin-bottom:20px;">
+    ⚠️ Không tìm thấy báo hỏng nào khớp với mã <b>"{{ query }}"</b>. Vui lòng kiểm tra lại chính xác mã báo cáo hoặc mã tài sản.
+  </div>
+  {% endif %}
+
+  {% if report %}
+    {% set st = (report.status or 'tiếp nhận')|lower|trim %}
+    {% set is_rejected = ('từ chối' in st or 'rejected' in st) %}
+    {% set is_resolved = ('đã xử lý' in st or 'resolved' in st or 'hoàn thành' in st) %}
+    {% set is_in_progress = ('đang xử lý' in st or 'in_progress' in st) %}
+    {% set is_received = not is_resolved and not is_in_progress and not is_rejected %}
+
+    <div class="report-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+        <div>
+          <div style="font-family:monospace;font-size:14px;font-weight:800;color:#1d4ed8;margin-bottom:4px;">
+            MÃ BÁO CÁO: {{ report.report_code or ('BH-' ~ report.id) }}
+          </div>
+          <h2 style="font-size:20px;color:var(--navy);margin:4px 0;">
+            {{ report.Type_asset or 'Thiết bị trường học' }} ({{ report.asset_id }})
+          </h2>
+          <div style="font-size:13px;color:#475569;">
+            📍 Vị trí: <b>Tòa {{ report.Auditorium or '—' }} • Tầng {{ report.Floor or '—' }} • Phòng {{ report.Room or report.expected_room or '—' }}</b>
+          </div>
+          <div style="font-size:12px;color:#64748b;margin-top:4px;">
+            Gửi bởi: <b>{{ report.user }}</b> lúc {{ report.time }}
+          </div>
+        </div>
+
+        <div>
+          {% if is_resolved %}
+            <span class="status-pill status-resolved">✔ Đã xử lý hoàn tất</span>
+          {% elif is_in_progress %}
+            <span class="status-pill status-progress">⚙ Đang sửa chữa / Xử lý</span>
+          {% elif is_rejected %}
+            <span class="status-pill status-rejected">✖ Đã từ chối / Đóng</span>
+          {% else %}
+            <span class="status-pill status-received">⏳ Đã tiếp nhận - Chờ kỹ thuật</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Mô tả lỗi -->
+      <div style="background:#f8fafc;padding:12px 16px;border-radius:10px;border:1px solid #e2e8f0;font-size:13px;">
+        <strong style="color:#334155;">Nội dung sự cố:</strong>
+        <p style="margin:4px 0 0;color:#0f172a;">{{ report.description or 'Không có mô tả chi tiết' }}</p>
+      </div>
+
+      <!-- Quy trình tiến độ Stepper -->
+      <div class="stepper-container">
+        <div class="stepper">
+          <div class="stepper-line"></div>
+
+          <div class="stepper-step completed">
+            <div class="step-circle">✔</div>
+            <div class="step-label">1. Gửi báo cáo</div>
+          </div>
+
+          <div class="stepper-step {% if is_resolved or is_in_progress or is_received %}completed{% endif %}">
+            <div class="step-circle">{% if is_resolved or is_in_progress or is_received %}✔{% else %}2{% endif %}</div>
+            <div class="step-label">2. Đã tiếp nhận</div>
+          </div>
+
+          {% if is_rejected %}
+            <div class="stepper-step rejected">
+              <div class="step-circle">✖</div>
+              <div class="step-label">3. Từ chối / Đóng</div>
+            </div>
+          {% else %}
+            <div class="stepper-step {% if is_resolved %}completed{% elif is_in_progress %}current{% endif %}">
+              <div class="step-circle">{% if is_resolved %}✔{% else %}3{% endif %}</div>
+              <div class="step-label">3. Đang xử lý</div>
+            </div>
+          {% endif %}
+
+          <div class="stepper-step {% if is_resolved %}completed{% endif %}">
+            <div class="step-circle">{% if is_resolved %}✔{% else %}4{% endif %}</div>
+            <div class="step-label">4. Khắc phục xong</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phản hồi của BQT -->
+      {% if report.feedback_note %}
+      <div class="feedback-box {% if is_rejected %}rejected{% endif %}">
+        <span style="font-size:22px;">💬</span>
+        <div style="font-size:13px;">
+          <strong style="color:var(--navy);">Thông tin phản hồi từ Ban Quản trị:</strong>
+          <p style="margin:4px 0 3px;color:#1e293b;">{{ report.feedback_note }}</p>
+          <small style="color:#64748b;">Kỹ thuật viên: <b>{{ report.handler_username or 'Admin' }}</b> {% if report.updated_at %}vào lúc {{ report.updated_at }}{% endif %}</small>
+        </div>
+      </div>
+      {% else %}
+      <div style="font-size:12px;color:#64748b;margin-top:10px;text-align:center;">
+        ℹ Ban Quản trị khoa Công trình đã tiếp nhận yêu cầu. Kỹ thuật viên sẽ kiểm tra và khắc phục trong thời gian sớm nhất.
+      </div>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+
+</body>
+</html>

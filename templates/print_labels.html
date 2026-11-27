@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>In tem nhãn mã QR tài sản - AIMS UTT</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <style>
+    /* Styling dành cho màn hình xem trước */
+    body {
+      background: #e2e8f0;
+      margin: 0;
+      padding: 0;
+      font-family: "Be Vietnam Pro", -apple-system, sans-serif;
+    }
+    .print-control-bar {
+      position: sticky;
+      top: 0;
+      background: white;
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+      z-index: 100;
+    }
+    .print-info strong {
+      color: var(--orange);
+      font-size: 16px;
+    }
+    .page-sheet {
+      width: 210mm;
+      min-height: 297mm;
+      background: white;
+      margin: 20px auto;
+      padding: 12mm 10mm;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+      box-sizing: border-box;
+    }
+    .labels-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8mm 6mm;
+    }
+    
+    /* Thiết kế từng con tem nhãn tài sản */
+    .label-card {
+      border: 1.5px solid #1e293b;
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      background: #ffffff;
+      box-sizing: border-box;
+      height: 38mm;
+      position: relative;
+      page-break-inside: avoid;
+    }
+    .label-qr {
+      flex: 0 0 28mm;
+      height: 28mm;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .label-qr img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .label-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+      overflow: hidden;
+    }
+    .label-header {
+      font-size: 8.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #0f172a;
+      border-bottom: 1px solid #cbd5e1;
+      padding-bottom: 2px;
+      letter-spacing: 0.2px;
+      line-height: 1.2;
+    }
+    .label-id {
+      font-family: "Courier New", Courier, monospace;
+      font-size: 13px;
+      font-weight: 900;
+      color: #0f172a;
+      margin: 2px 0 1px;
+      letter-spacing: -0.3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .label-name {
+      font-size: 10px;
+      font-weight: 700;
+      color: #1e293b;
+      line-height: 1.2;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .label-meta {
+      font-size: 9px;
+      color: #475569;
+      display: flex;
+      justify-content: space-between;
+      margin-top: 2px;
+      border-top: 0.5px dashed #cbd5e1;
+      padding-top: 2px;
+    }
+
+    /* Print Stylesheet */
+    @media print {
+      body {
+        background: white;
+        margin: 0;
+        padding: 0;
+      }
+      .print-control-bar {
+        display: none !important;
+      }
+      .page-sheet {
+        margin: 0;
+        padding: 8mm 6mm;
+        box-shadow: none;
+        width: 100%;
+        min-height: auto;
+      }
+      .label-card {
+        border-color: #000;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      @page {
+        size: A4 portrait;
+        margin: 6mm 4mm;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="print-control-bar">
+  <div class="print-info">
+    <span>Số lượng tem in: <strong>{{ assets|length }}</strong> tem nhãn tài sản</span>
+    <span style="margin-left:14px;color:#64748b;font-size:13px;">Khổ giấy chuẩn: A4 (Grid 2 cột x 7 dòng = 14 tem/trang)</span>
+  </div>
+  <div style="display:flex;gap:10px;">
+    <button type="button" class="btn secondary" onclick="window.close()">Đóng</button>
+    <button type="button" class="btn primary" onclick="window.print()">🖨 In tem nhãn ngay (Print)</button>
+  </div>
+</div>
+
+<div class="page-sheet">
+  <div class="labels-grid">
+    {% for a in assets %}
+    <div class="label-card">
+      <div class="label-qr">
+        <img src="/api/qr/{{ a.ID_assets }}" alt="QR {{ a.ID_assets }}">
+      </div>
+      <div class="label-body">
+        <div class="label-header">ĐH CÔNG NGHỆ GTVT • KHOA CÔNG TRÌNH</div>
+        <div class="label-id">{{ a.ID_assets }}</div>
+        <div class="label-name">{{ a.Type_asset }}</div>
+        <div class="label-meta">
+          <span><b>Vị trí:</b> Tòa {{ a.Auditorium or '—' }} • P.{{ a.Room or '—' }}</span>
+          <span><b>Năm:</b> {{ a.Year or '2024' }}</span>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+</body>
+</html>

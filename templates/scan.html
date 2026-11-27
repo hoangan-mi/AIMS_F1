@@ -1,0 +1,1550 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIMS | Quét mã QR kiểm kê tài sản</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+
+<!-- Thư viện quét mã QR -->
+<script src="https://unpkg.com/html5-qrcode@2.3.8"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+
+<style>
+body {
+  margin: 0;
+  font-family: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: radial-gradient(circle at 0 0, #fff0e7 0, transparent 33%), #f6f8fb;
+  display: flex;
+  justify-content: center;
+}
+
+.app {
+  width: 520px;
+  max-width: 100%;
+  background: white;
+  min-height: 100vh;
+  padding: 20px 18px 45px;
+  box-shadow: 0 0 40px rgba(23, 32, 51, 0.08);
+  box-sizing: border-box;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 17px;
+  margin-bottom: 16px;
+  color: #172033;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.header span.back-btn {
+  font-size: 20px;
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  transition: all .2s;
+}
+
+.header span.back-btn:hover {
+  background: #e2e8f0;
+}
+
+.role-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.role-pill.admin { background: #fee2e2; color: #dc2626; }
+.role-pill.manager { background: #fef3c7; color: #d97706; }
+.role-pill.user { background: #e0f2fe; color: #0284c7; }
+
+/* ==========================================
+   BỘ CHỌN VỊ TRÍ KIỂM KÊ (CHỈ CHO ADMIN & MANAGER)
+========================================== */
+.location-card {
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+  transition: all .25s ease;
+}
+
+.location-card.required-alert {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18);
+  animation: shake 0.4s ease;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+.loc-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 10px;
+}
+
+.loc-step-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin: 10px 0 6px;
+}
+
+.loc-btn-group {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.loc-btn {
+  flex: 1;
+  min-width: 60px;
+  padding: 10px 8px;
+  border: 1.5px solid #cbd5e1;
+  background: white;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 13px;
+  color: #334155;
+  cursor: pointer;
+  transition: all .15s ease;
+  text-align: center;
+}
+
+.loc-btn:hover {
+  border-color: var(--orange);
+  color: var(--orange);
+  background: #fff8f4;
+}
+
+.loc-btn.active {
+  background: linear-gradient(135deg, var(--orange), #f97316);
+  border-color: var(--orange);
+  color: white;
+  box-shadow: 0 4px 12px rgba(242, 106, 33, 0.3);
+  transform: translateY(-1px);
+}
+
+.loc-summary-box {
+  background: #ecfdf5;
+  border: 1.5px solid #a7f3d0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.loc-summary-text {
+  font-size: 13px;
+  color: #065f46;
+  font-weight: 600;
+}
+
+.loc-summary-text strong {
+  font-size: 15px;
+  color: #047857;
+  display: block;
+  margin-top: 2px;
+}
+
+.loc-change-btn {
+  background: white;
+  border: 1px solid #10b981;
+  color: #047857;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.loc-change-btn:hover {
+  background: #d1fae5;
+}
+
+/* ==========================================
+   KHUNG CAMERA VÀ HIỆU ỨNG NHÁY ĐÈN (FLASH)
+========================================== */
+#scanner-container {
+  position: relative;
+  width: 100%;
+  height: 310px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #0f172a;
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.18);
+  margin-bottom: 12px;
+  transition: box-shadow 0.3s ease;
+}
+
+#scanner-container.flash-glow-green {
+  box-shadow: 0 0 0 6px #10b981, 0 14px 35px rgba(16, 185, 129, 0.45) !important;
+}
+
+#scanner-container.flash-glow-red {
+  box-shadow: 0 0 0 6px #ef4444, 0 14px 35px rgba(239, 68, 68, 0.45) !important;
+}
+
+#reader {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+#reader video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 20px;
+}
+
+#reader #qr-shaded-region {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  opacity: 0.15 !important;
+}
+
+#qrTrackerCanvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 25;
+}
+
+#cameraFlashOverlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 35;
+  opacity: 0;
+  background: white;
+}
+
+#cameraFlashOverlay.flash-anim-success {
+  animation: flashSuccess 0.45s ease-out forwards;
+}
+
+#cameraFlashOverlay.flash-anim-warning {
+  animation: flashWarning 0.55s ease-out forwards;
+}
+
+@keyframes flashSuccess {
+  0% { opacity: 0.95; background: #ffffff; }
+  35% { opacity: 0.7; background: #34d399; }
+  100% { opacity: 0; background: #ffffff; }
+}
+
+@keyframes flashWarning {
+  0% { opacity: 0.95; background: #ffffff; }
+  35% { opacity: 0.75; background: #f87171; }
+  100% { opacity: 0; background: #ffffff; }
+}
+
+.camera-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 25px;
+  color: #dce5f1;
+  background: #0f172a;
+  z-index: 10;
+}
+
+.camera-placeholder strong {
+  font-size: 16px;
+  color: white;
+  margin-bottom: 8px;
+}
+
+.camera-placeholder span {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #94a3b8;
+  max-width: 290px;
+}
+
+.camera-placeholder button {
+  margin-top: 18px;
+  background: linear-gradient(120deg, var(--orange), #ff914d);
+  color: white;
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 24px;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(238, 106, 36, 0.35);
+  transition: all .2s;
+}
+
+.camera-placeholder button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(238, 106, 36, 0.45);
+}
+
+.camera-status {
+  font-size: 13px;
+  color: #64748b;
+  text-align: center;
+  min-height: 22px;
+  margin: 6px 0 12px;
+  font-weight: 500;
+}
+
+.camera-status.error {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.camera-status.success {
+  color: #16a34a;
+  font-weight: 700;
+}
+
+/* ==========================================
+   BANNER KẾT QUẢ KIỂM TRA PHÒNG
+========================================== */
+.room-alert-badge {
+  display: none;
+  padding: 14px 16px;
+  border-radius: 14px;
+  margin-bottom: 14px;
+  align-items: flex-start;
+  gap: 12px;
+  animation: rise .3s ease both;
+}
+
+.room-alert-badge.correct {
+  display: flex;
+  background: #ecfdf5;
+  border: 1.5px solid #34d399;
+  color: #065f46;
+}
+
+.room-alert-badge.wrong {
+  display: flex;
+  background: #fef2f2;
+  border: 2px solid #ef4444;
+  color: #991b1b;
+  box-shadow: 0 8px 20px rgba(239, 68, 68, 0.15);
+}
+
+.room-alert-badge .alert-icon {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.room-alert-badge .alert-content strong {
+  display: block;
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+
+.room-alert-badge .alert-content p {
+  margin: 3px 0;
+  font-size: 13px;
+}
+
+/* ==========================================
+   THẺ CHI TIẾT TÀI SẢN NỔI BẬT (HIỂN THỊ ĐỦ THÔNG TIN)
+========================================== */
+.asset-detail-card {
+  background: #ffffff;
+  border: 2px solid #e2e8f0;
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: 0 14px 35px rgba(23, 32, 51, 0.12);
+  display: none;
+  margin-bottom: 16px;
+  animation: rise .35s ease both;
+}
+
+.asset-detail-card.matched {
+  border-color: #10b981;
+}
+
+.asset-detail-card.mismatched {
+  border-color: #ef4444;
+}
+
+.card-top-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.card-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.card-status-pill.wrong {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.asset-main-name {
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0 0 4px;
+  line-height: 1.3;
+}
+
+.asset-main-id {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--orange);
+  margin-bottom: 14px;
+  letter-spacing: 0.5px;
+}
+
+/* Lưới thông số tài sản */
+.asset-info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  background: #f8fafc;
+  padding: 14px;
+  border-radius: 14px;
+  margin-bottom: 16px;
+}
+
+.info-item b {
+  display: block;
+  font-size: 11px;
+  color: #64748b;
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.info-item span {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+/* Thanh điểm chất lượng ATS */
+.ats-bar-wrap {
+  margin-bottom: 16px;
+  background: #f8fafc;
+  padding: 12px 14px;
+  border-radius: 12px;
+}
+
+.ats-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+  margin-bottom: 6px;
+}
+
+.ats-progress {
+  height: 8px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.ats-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #10b981, #059669);
+  border-radius: 999px;
+  transition: width .5s ease;
+}
+
+/* Các nút bấm hành động */
+.action-buttons-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.btn-primary-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  background: linear-gradient(135deg, #0284c7, #0369a1);
+  color: white;
+  border: 0;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+  transition: all .2s;
+}
+
+.btn-primary-action:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.35);
+}
+
+.btn-sub-group {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-sub {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  color: white;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+  display: inline-block;
+  transition: all .15s;
+}
+
+.btn-sub-red { background: #ef4444; }
+.btn-sub-orange { background: var(--orange); }
+.btn-sub-outline {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+.btn-sub:hover {
+  transform: translateY(-1px);
+}
+
+.footer-tip {
+  text-align: center;
+  font-size: 12px;
+  color: #94a3b8;
+  margin-top: 18px;
+  line-height: 1.5;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+  <div class="header">
+    <div class="header-left">
+      <span class="back-btn" onclick="location.href='/'">←</span>
+      <span>Quét mã QR tài sản</span>
+    </div>
+    <span class="role-pill {{ user_role }}">{{ 'Admin' if user_role == 'admin' else ('Quản lý' if user_role == 'manager' else 'Sinh viên') }}</span>
+  </div>
+
+  {% if user_role == 'manager' and manager_assignments %}
+  <!-- KHUNG HIỂN THỊ KHU VỰC PHÂN CÔNG CỦA MANAGER -->
+  <div style="background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:14px;padding:12px 16px;margin-bottom:14px;">
+    <div style="font-size:12px;font-weight:800;color:#1e40af;text-transform:uppercase;margin-bottom:6px;">
+      📋 Khu vực bạn được phân công kiểm kê:
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+      {% for a in manager_assignments %}
+        <span style="background:white;color:#1d4ed8;border:1px solid #93c5fd;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:700;">
+          🏢 Tòa {{ a.auditorium }} {% if a.floor != 'ALL' %}• Tầng {{ a.floor }}{% endif %} {% if a.room != 'ALL' %}• Phòng {{ a.room }}{% endif %}
+        </span>
+      {% endfor %}
+    </div>
+    <small style="color:#64748b;display:block;margin-top:6px;font-size:11px;">
+      ⚠️ Lưu ý: Hệ thống sẽ cảnh báo nếu bạn kiểm kê ngoài các khu vực được phân công trên.
+    </small>
+  </div>
+  {% endif %}
+
+  {% if user_role in ['admin', 'manager'] %}
+  <!-- BỘ CHỌN VỊ TRÍ KIỂM KÊ (CHỈ HIỂN THỊ VÀ BẮT BUỘC VỚI ADMIN / MANAGER) -->
+  <div class="location-card" id="locationPickerCard">
+    <div class="loc-header">
+      <span>📍</span>
+      <span>Vị trí phòng kiểm kê:</span>
+      <small style="color:var(--orange);font-weight:700;">(Bắt buộc trước khi quét QR)</small>
+    </div>
+
+    <!-- BƯỚC 1: CHỌN TÒA (A1, A2) -->
+    <div id="stepBuilding">
+      <div class="loc-step-title">1. Chọn Tòa nhà:</div>
+      <div class="loc-btn-group">
+        <button type="button" class="loc-btn loc-bld-btn" data-bld="A1" onclick="chooseBuilding('A1')">🏢 Tòa A1</button>
+        <button type="button" class="loc-btn loc-bld-btn" data-bld="A2" onclick="chooseBuilding('A2')">🏢 Tòa A2</button>
+      </div>
+    </div>
+
+    <!-- BƯỚC 2: CHỌN TẦNG (1, 2, 3, 4, 5) -->
+    <div id="stepFloor" style="display:none;">
+      <div class="loc-step-title">2. Chọn Tầng (<span id="bldLabel" style="color:var(--orange);">Tòa A1</span>):</div>
+      <div class="loc-btn-group">
+        <button type="button" class="loc-btn loc-flr-btn" data-flr="1" onclick="chooseFloor(1)">Tầng 1</button>
+        <button type="button" class="loc-btn loc-flr-btn" data-flr="2" onclick="chooseFloor(2)">Tầng 2</button>
+        <button type="button" class="loc-btn loc-flr-btn" data-flr="3" onclick="chooseFloor(3)">Tầng 3</button>
+        <button type="button" class="loc-btn loc-flr-btn" data-flr="4" onclick="chooseFloor(4)">Tầng 4</button>
+        <button type="button" class="loc-btn loc-flr-btn" data-flr="5" onclick="chooseFloor(5)">Tầng 5</button>
+      </div>
+    </div>
+
+    <!-- BƯỚC 3: CHỌN PHÒNG (4 phòng mỗi tầng) -->
+    <div id="stepRoom" style="display:none;">
+      <div class="loc-step-title">3. Chọn Phòng (<span id="flrLabel" style="color:var(--orange);">Tầng 1</span>):</div>
+      <div class="loc-btn-group" id="roomButtonsGroup">
+        <!-- Render động 4 phòng theo tầng -->
+      </div>
+    </div>
+
+    <!-- KHUNG ĐÃ CHỌN XONG -->
+    <div class="loc-summary-box" id="locSummaryBox" style="display:none;">
+      <div class="loc-summary-text">
+        <span>Đang kiểm kê tại phòng:</span>
+        <strong id="locSelectedDisplay">Tòa A1 • Tầng 1 • Phòng 101</strong>
+      </div>
+      <button type="button" class="loc-change-btn" onclick="resetLocationChoice()">Đổi phòng</button>
+    </div>
+
+    <!-- CẢNH BÁO SAI KHU VỰC PHÂN CÔNG (MANAGER) -->
+    <div id="assignmentAlertBanner" style="display:none;background:#fef2f2;border:1.5px solid #ef4444;border-radius:10px;padding:10px 14px;margin-top:10px;color:#991b1b;font-size:12px;">
+      🚨 <b>CẢNH BÁO PHÂN CÔNG:</b> Khu vực <span id="assignAlertLocText" style="font-weight:800;"></span> KHÔNG nằm trong phân công kiểm kê của bạn!<br>
+      <span style="font-size:11px;color:#7f1d1d;">Khu vực của bạn: <b id="assignScopeListText"></b>. Quét tại đây sẽ bị ghi nhận cảnh báo vi phạm phân công.</span>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- VÙNG SCANNER CAMERA -->
+  <div id="scanner-container">
+    <div class="camera-placeholder" id="cameraPlaceholder">
+      <strong>Quét mã QR bằng Camera</strong>
+      <span id="placeholderHelp">
+        {% if user_role in ['admin', 'manager'] %}
+          Vui lòng chọn Tòa, Tầng và Phòng kiểm kê ở trên trước khi mở camera.
+        {% else %}
+          Bật camera để tự động nhận diện và xem thông tin tài sản.
+        {% endif %}
+      </span>
+      <button type="button" id="startCamBtn" onclick="handleStartScanClick()">◎ Bật Camera</button>
+    </div>
+
+    <div id="reader"></div>
+    <canvas id="qrTrackerCanvas"></canvas>
+    <div id="cameraFlashOverlay"></div>
+  </div>
+
+  <div class="camera-status" id="cameraStatus">
+    {% if user_role in ['admin', 'manager'] %}
+      Vui lòng chọn Tòa, Tầng và Phòng để bắt đầu kiểm kê.
+    {% else %}
+      Sẵn sàng mở camera quét mã QR.
+    {% endif %}
+  </div>
+
+  <!-- THÔNG BÁO KẾT QUẢ KIỂM TRA PHÒNG (SAI PHÒNG / ĐÚNG PHÒNG) -->
+  <div id="roomAlertBadge" class="room-alert-badge">
+    <div class="alert-icon" id="roomAlertIcon">✔</div>
+    <div class="alert-content">
+      <strong id="roomAlertTitle">ĐÚNG VỊ TRÍ KIỂM KÊ</strong>
+      <p id="roomAlertMsg1"></p>
+      <p id="roomAlertMsg2"></p>
+    </div>
+  </div>
+
+  <!-- THẺ CHI TIẾT TÀI SẢN (NẰM NGAY DƯỚI CAMERA - HIỆN ĐỦ 100% THÔNG TIN) -->
+  <div class="asset-detail-card" id="assetCard">
+    <div class="card-top-header">
+      <span class="card-status-pill" id="cardStatusPill">● Đúng vị trí phòng</span>
+      <span style="font-size:12px;color:#64748b;font-weight:600;">Thông tin chi tiết</span>
+    </div>
+
+    <h2 class="asset-main-name" id="assetName">Tên thiết bị</h2>
+    <div class="asset-main-id" id="assetID">Mã: —</div>
+
+    <div class="asset-info-grid">
+      <div class="info-item">
+        <b>Tòa nhà</b>
+        <span id="assetAud">—</span>
+      </div>
+      <div class="info-item">
+        <b>Tầng</b>
+        <span id="assetFloor">—</span>
+      </div>
+      <div class="info-item">
+        <b>Phòng đúng</b>
+        <span id="assetRoom">—</span>
+      </div>
+      <div class="info-item">
+        <b>Trạng thái</b>
+        <span id="assetStatus">—</span>
+      </div>
+      <div class="info-item">
+        <b>Năm sử dụng</b>
+        <span id="assetYear">—</span>
+      </div>
+      <div class="info-item">
+        <b>Xuất xứ</b>
+        <span id="assetOrigin">—</span>
+      </div>
+      <div class="info-item" style="grid-column: span 2;">
+        <b>Ghi chú / Mô tả</b>
+        <span id="assetNotes">—</span>
+      </div>
+    </div>
+
+    <!-- Thanh điểm ATS -->
+    <div class="ats-bar-wrap">
+      <div class="ats-header">
+        <span>Độ ổn định & Chất lượng (ATS)</span>
+        <strong id="atsScoreText">100 / 100</strong>
+      </div>
+      <div class="ats-progress">
+        <div class="ats-progress-fill" id="atsProgressFill" style="width: 100%;"></div>
+      </div>
+    </div>
+
+    <!-- Nhóm nút hành động -->
+    <div class="action-buttons-stack">
+      <a id="detailBtn" class="btn-primary-action" href="#">
+        <span>🔍</span>
+        <span>Xem toàn bộ chi tiết tài sản (Trang riêng)</span>
+      </a>
+      <div class="btn-sub-group">
+        <a id="reportBtn" class="btn-sub btn-sub-red" href="javascript:void(0)">⚠ Báo hỏng</a>
+        <a id="updateBtn" class="btn-sub btn-sub-orange" href="#">✏ Chỉnh sửa</a>
+        <button type="button" class="btn-sub btn-sub-outline" onclick="scrollToScanner()">◉ Quét tiếp</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-tip">
+    Khung quét QR tự động nháy đèn flash và bám theo mã QR liên tục trong thời gian thực.
+  </div>
+
+</div>
+
+<script>
+// Quyền của người dùng hiện tại
+const currentUserRole = "{{ user_role }}";
+const isRoleRequired = (currentUserRole === "admin" || currentUserRole === "manager");
+const managerAssignments = {{ (manager_assignments or [])|tojson|safe }};
+
+// Biến lưu vị trí kiểm kê được chọn (chỉ dành cho admin / manager)
+let selectedBuilding = "";
+let selectedFloor = "";
+let selectedRoom = "";
+
+function checkAndDisplayAssignmentAlert(bld, flr, rm) {
+  const alertBanner = document.getElementById("assignmentAlertBanner");
+  if (!alertBanner) return;
+
+  if (currentUserRole !== "manager" || !managerAssignments || managerAssignments.length === 0) {
+    alertBanner.style.display = "none";
+    return;
+  }
+
+  const bldNorm = (bld || "").trim().toUpperCase();
+  const flrNorm = String(flr || "").trim();
+  const rmNorm = String(rm || "").trim().toUpperCase();
+
+  let isMatch = false;
+  for (let a of managerAssignments) {
+    const aBld = (a.auditorium || "ALL").trim().toUpperCase();
+    const aFlr = String(a.floor || "ALL").trim();
+    const aRm = String(a.room || "ALL").trim().toUpperCase();
+
+    const bldMatch = (aBld === "ALL" || aBld === "" || aBld === bldNorm);
+    const flrMatch = (aFlr === "ALL" || aFlr === "" || aFlr === flrNorm);
+    const rmMatch = (aRm === "ALL" || aRm === "" || aRm === rmNorm);
+
+    if (bldMatch && flrMatch && rmMatch) {
+      isMatch = true;
+      break;
+    }
+  }
+
+  if (!isMatch) {
+    document.getElementById("assignAlertLocText").innerText = `Tòa ${bld} - Phòng ${rm}`;
+    const scopeDesc = managerAssignments.map(a => `Tòa ${a.auditorium}${a.floor !== 'ALL' ? ' Tầng ' + a.floor : ''}${a.room !== 'ALL' ? ' P.' + a.room : ''}`).join("; ");
+    document.getElementById("assignScopeListText").innerText = scopeDesc;
+    alertBanner.style.display = "block";
+  } else {
+    alertBanner.style.display = "none";
+  }
+}
+
+function getRoomsForFloor(floorNum) {
+  const f = parseInt(floorNum, 10);
+  return [
+    f + "01",
+    f + "02",
+    f + "03",
+    f + "04"
+  ];
+}
+
+function chooseBuilding(bld) {
+  selectedBuilding = bld;
+  selectedFloor = "";
+  selectedRoom = "";
+
+  document.querySelectorAll(".loc-bld-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.getAttribute("data-bld") === bld);
+  });
+
+  const bldLabel = document.getElementById("bldLabel");
+  if (bldLabel) bldLabel.innerText = "Tòa " + bld;
+  const stepFloor = document.getElementById("stepFloor");
+  if (stepFloor) stepFloor.style.display = "block";
+  const stepRoom = document.getElementById("stepRoom");
+  if (stepRoom) stepRoom.style.display = "none";
+  const locSummaryBox = document.getElementById("locSummaryBox");
+  if (locSummaryBox) locSummaryBox.style.display = "none";
+
+  document.querySelectorAll(".loc-flr-btn").forEach(btn => btn.classList.remove("active"));
+  updateCameraState();
+}
+
+function chooseFloor(floorNum) {
+  selectedFloor = String(floorNum);
+  selectedRoom = "";
+
+  document.querySelectorAll(".loc-flr-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.getAttribute("data-flr") === String(floorNum));
+  });
+
+  const flrLabel = document.getElementById("flrLabel");
+  if (flrLabel) flrLabel.innerText = "Tầng " + floorNum;
+  const roomGroup = document.getElementById("roomButtonsGroup");
+  if (roomGroup) {
+    roomGroup.innerHTML = "";
+    const rooms = getRoomsForFloor(floorNum);
+    rooms.forEach(r => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "loc-btn loc-room-btn";
+      btn.setAttribute("data-room", r);
+      btn.innerText = "Phòng " + r;
+      btn.onclick = () => chooseRoom(r);
+      roomGroup.appendChild(btn);
+    });
+  }
+
+  const stepRoom = document.getElementById("stepRoom");
+  if (stepRoom) stepRoom.style.display = "block";
+  const locSummaryBox = document.getElementById("locSummaryBox");
+  if (locSummaryBox) locSummaryBox.style.display = "none";
+  updateCameraState();
+}
+
+function chooseRoom(roomNum) {
+  selectedRoom = String(roomNum);
+
+  document.querySelectorAll(".loc-room-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.getAttribute("data-room") === String(roomNum));
+  });
+
+  const stepBuilding = document.getElementById("stepBuilding");
+  if (stepBuilding) stepBuilding.style.display = "none";
+  const stepFloor = document.getElementById("stepFloor");
+  if (stepFloor) stepFloor.style.display = "none";
+  const stepRoom = document.getElementById("stepRoom");
+  if (stepRoom) stepRoom.style.display = "none";
+
+  const summary = document.getElementById("locSummaryBox");
+  const display = document.getElementById("locSelectedDisplay");
+  if (display) {
+    display.innerText = `Tòa ${selectedBuilding} • Tầng ${selectedFloor} • Phòng ${selectedRoom}`;
+  }
+  if (summary) summary.style.display = "flex";
+
+  const card = document.getElementById("locationPickerCard");
+  if (card) card.classList.remove("required-alert");
+  setCameraStatus(`Đã chọn: Tòa ${selectedBuilding} - Phòng ${selectedRoom}. Sẵn sàng quét.`);
+  checkAndDisplayAssignmentAlert(selectedBuilding, selectedFloor, selectedRoom);
+  updateCameraState();
+}
+
+function resetLocationChoice() {
+  selectedBuilding = "";
+  selectedFloor = "";
+  selectedRoom = "";
+
+  const alertBanner = document.getElementById("assignmentAlertBanner");
+  if (alertBanner) alertBanner.style.display = "none";
+
+  const stepBuilding = document.getElementById("stepBuilding");
+  if (stepBuilding) stepBuilding.style.display = "block";
+  const stepFloor = document.getElementById("stepFloor");
+  if (stepFloor) stepFloor.style.display = "none";
+  const stepRoom = document.getElementById("stepRoom");
+  if (stepRoom) stepRoom.style.display = "none";
+  const locSummaryBox = document.getElementById("locSummaryBox");
+  if (locSummaryBox) locSummaryBox.style.display = "none";
+
+  document.querySelectorAll(".loc-btn").forEach(b => b.classList.remove("active"));
+  updateCameraState();
+}
+
+function updateCameraState() {
+  const btn = document.getElementById("startCamBtn");
+  const help = document.getElementById("placeholderHelp");
+
+  if (isRoleRequired) {
+    if (!selectedRoom) {
+      if (help) help.innerText = "Vui lòng chọn Tòa, Tầng và Phòng kiểm kê ở trên trước khi mở camera.";
+      if (btn) {
+        btn.innerText = "⚠️ Chọn vị trí trước khi quét";
+        btn.style.opacity = "0.85";
+      }
+    } else {
+      if (help) help.innerText = `Đang kiểm kê tại Tòa ${selectedBuilding} - Phòng ${selectedRoom}. Bật camera để quét tài sản.`;
+      if (btn) {
+        btn.innerText = `◎ Bật Camera (Phòng ${selectedRoom})`;
+        btn.style.opacity = "1";
+      }
+    }
+  } else {
+    // User role: Quét trực tiếp không cần chọn vị trí
+    if (help) help.innerText = "Bật camera để tự động nhận diện và xem thông tin tài sản.";
+    if (btn) {
+      btn.innerText = "◎ Bật Camera";
+      btn.style.opacity = "1";
+    }
+  }
+}
+
+function handleStartScanClick() {
+  if (isRoleRequired && !selectedRoom) {
+    const card = document.getElementById("locationPickerCard");
+    if (card) {
+      card.classList.add("required-alert");
+      setTimeout(() => card.classList.remove("required-alert"), 600);
+    }
+    alert("⚠️ QUY ĐỊNH KIỂM KÊ:\nBạn cần chọn Tòa nhà (A1/A2), Tầng (1-5) và Phòng (101-504) trước khi bật Camera quét mã QR.");
+    return;
+  }
+  startScanner();
+}
+
+function scrollToScanner() {
+  document.getElementById("scanner-container").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// ==========================================
+// THƯ VIỆN QUÉT VÀ THEO DÕI MÃ QR
+// ==========================================
+const html5QrCode = new Html5Qrcode("reader");
+
+let lastScanned = "";
+let lastScanTime = 0;
+let scannerStarted = false;
+let scannerStarting = false;
+
+// Tracker state
+let targetCorners = null;
+let currentCorners = null;
+let lastSeenTime = 0;
+let isLocked = false;
+let lockUntilTime = 0;
+let trackerRaf = null;
+
+let nativeDetector = null;
+if ('BarcodeDetector' in window) {
+  try {
+    nativeDetector = new BarcodeDetector({ formats: ['qr_code'] });
+  } catch (e) {
+    nativeDetector = null;
+  }
+}
+
+const offscreenCanvas = document.createElement("canvas");
+const offscreenCtx = offscreenCanvas.getContext("2d", { willReadFrequently: true });
+
+function setCameraStatus(message, isError=false, isSuccess=false) {
+  const status = document.getElementById("cameraStatus");
+  if (status) {
+    status.innerText = message;
+    status.classList.toggle("error", isError);
+    status.classList.toggle("success", isSuccess);
+  }
+}
+
+function cleanID(text) {
+  let id = (text || "").trim();
+  if (id.includes("/asset/")) {
+    id = id.split("/asset/")[1];
+  } else if (id.includes("/report/")) {
+    id = id.split("/report/")[1];
+  }
+  // Bỏ query params, hash, dấu gạch chéo cuối
+  id = id.split("?")[0].split("#")[0].replace(/\/+$/, "").trim();
+  return id.replace(/\r?\n|\r/g, "").trim();
+}
+
+// ==========================================
+// HIỆU ỨNG NHÁY ĐÈN FLASH VÀ ÂM THANH
+// ==========================================
+function playBeep(isSuccess=true) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    if (isSuccess) {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      gain.gain.setValueAtTime(0.35, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.16);
+    } else {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(260, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(160, ctx.currentTime + 0.35);
+      gain.gain.setValueAtTime(0.45, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.35);
+    }
+  } catch(e) {}
+}
+
+async function triggerCameraFlash(isWrongRoom=false) {
+  const overlay = document.getElementById("cameraFlashOverlay");
+  const container = document.getElementById("scanner-container");
+
+  if (overlay) {
+    overlay.className = "";
+    void overlay.offsetWidth;
+  }
+
+  if (isWrongRoom) {
+    if (overlay) overlay.className = "flash-anim-warning";
+    if (container) {
+      container.classList.add("flash-glow-red");
+      setTimeout(() => container.classList.remove("flash-glow-red"), 600);
+    }
+    playBeep(false);
+    if (navigator.vibrate) navigator.vibrate([120, 60, 120, 60, 200]);
+  } else {
+    if (overlay) overlay.className = "flash-anim-success";
+    if (container) {
+      container.classList.add("flash-glow-green");
+      setTimeout(() => container.classList.remove("flash-glow-green"), 500);
+    }
+    playBeep(true);
+    if (navigator.vibrate) navigator.vibrate([70, 40, 70]);
+  }
+
+  try {
+    const video = document.querySelector("#reader video");
+    if (video && video.srcObject) {
+      const track = video.srcObject.getVideoTracks()[0];
+      const caps = (track && track.getCapabilities) ? track.getCapabilities() : {};
+      if (caps && caps.torch) {
+        await track.applyConstraints({ advanced: [{ torch: true }] });
+        setTimeout(async () => {
+          try {
+            await track.applyConstraints({ advanced: [{ torch: false }] });
+          } catch(e) {}
+        }, 160);
+      }
+    }
+  } catch(e) {}
+}
+
+// ==========================================
+// TÍNH TOÁN TỌA ĐỘ VÀ VẼ KHUNG TRACKING BÁM QR
+// ==========================================
+function mapVideoPointToCanvas(pt, video, canvas) {
+  const vW = video.videoWidth || 1;
+  const vH = video.videoHeight || 1;
+  const cW = canvas.width;
+  const cH = canvas.height;
+
+  const vRatio = vW / vH;
+  const cRatio = cW / cH;
+
+  let rW, rH, oX, oY;
+  if (cRatio > vRatio) {
+    rW = cW;
+    rH = cW / vRatio;
+    oX = 0;
+    oY = (cH - rH) / 2;
+  } else {
+    rW = cH * vRatio;
+    rH = cH;
+    oX = (cW - rW) / 2;
+    oY = 0;
+  }
+
+  return {
+    x: oX + (pt.x / vW) * rW,
+    y: oY + (pt.y / vH) * rH
+  };
+}
+
+function drawTrackingFrame(ctx, corners, isSuccess, isWrongRoom) {
+  if (!corners || corners.length < 4) return;
+
+  const minX = Math.min(...corners.map(p => p.x));
+  const maxX = Math.max(...corners.map(p => p.x));
+  const minY = Math.min(...corners.map(p => p.y));
+  const maxY = Math.max(...corners.map(p => p.y));
+
+  const w = maxX - minX;
+  const h = maxY - minY;
+
+  const pad = Math.min(w, h) * 0.08;
+  const x = Math.max(6, minX - pad);
+  const y = Math.max(6, minY - pad);
+  const bw = w + pad * 2;
+  const bh = h + pad * 2;
+  const bracketLen = Math.max(16, Math.min(bw, bh) * 0.24);
+  const r = 8;
+
+  let color = "#f26a21";
+  if (isSuccess) {
+    color = isWrongRoom ? "#ef4444" : "#10b981";
+  }
+
+  ctx.save();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = color;
+  ctx.fillStyle = isSuccess ? (isWrongRoom ? "rgba(239, 68, 68, 0.18)" : "rgba(16, 185, 129, 0.18)") : "rgba(242, 106, 33, 0.12)";
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 12;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  ctx.beginPath();
+  if (ctx.roundRect) {
+    ctx.roundRect(x, y, bw, bh, r);
+  } else {
+    ctx.rect(x, y, bw, bh);
+  }
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(x, y + bracketLen); ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.lineTo(x + bracketLen, y);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(x + bw - bracketLen, y); ctx.lineTo(x + bw - r, y); ctx.arcTo(x + bw, y, x + bw, y + r, r); ctx.lineTo(x + bw, y + bracketLen);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(x + bw, y + bh - bracketLen); ctx.lineTo(x + bw, y + bh - r); ctx.arcTo(x + bw, y + bh, x + bw - r, y + bh, r); ctx.lineTo(x + bw - bracketLen, y + bh);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(x + bracketLen, y + bh); ctx.lineTo(x + r, y + bh); ctx.arcTo(x, y + bh, x, y + bh - r, r); ctx.lineTo(x, y + bh - bracketLen);
+  ctx.stroke();
+
+  let pillText = "▣ ĐANG BẮT QR";
+  if (isSuccess) {
+    pillText = isWrongRoom ? "🚨 SAI PHÒNG" : "✔ ĐÃ NHẬN DIỆN";
+  }
+  ctx.font = "bold 11px 'Be Vietnam Pro', sans-serif";
+  const textWidth = ctx.measureText(pillText).width;
+  const pillW = textWidth + 16;
+  const pillH = 22;
+  const pillX = x + (bw - pillW) / 2;
+  const pillY = Math.max(8, y - pillH - 6);
+
+  ctx.fillStyle = color;
+  ctx.shadowBlur = 6;
+  ctx.beginPath();
+  if (ctx.roundRect) {
+    ctx.roundRect(pillX, pillY, pillW, pillH, 11);
+  } else {
+    ctx.rect(pillX, pillY, pillW, pillH);
+  }
+  ctx.fill();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.shadowBlur = 0;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(pillText, pillX + pillW / 2, pillY + pillH / 2);
+
+  ctx.restore();
+}
+
+// ==========================================
+// VÒNG LẶP THEO DÕI VÀ BẮT QR ĐA TẦNG (SIÊU NHẠY)
+// ==========================================
+let currentScanIsWrong = false;
+
+function startTrackingLoop() {
+  const canvas = document.getElementById("qrTrackerCanvas");
+  const ctx = canvas.getContext("2d");
+  let lastDetectCall = 0;
+  let lastJsQrCall = 0;
+
+  function loop(now) {
+    if (!scannerStarted) {
+      if (trackerRaf) cancelAnimationFrame(trackerRaf);
+      return;
+    }
+
+    const video = document.querySelector("#reader video");
+    if (video && video.readyState >= 2) {
+      if (canvas.width !== video.clientWidth || canvas.height !== video.clientHeight) {
+        canvas.width = video.clientWidth;
+        canvas.height = video.clientHeight;
+      }
+
+      // TẦNG A: Hardware BarcodeDetector
+      if (nativeDetector && (now - lastDetectCall > 40) && !isLocked) {
+        lastDetectCall = now;
+        nativeDetector.detect(video).then(barcodes => {
+          if (barcodes && barcodes.length > 0) {
+            const b = barcodes[0];
+            let pts = null;
+            if (b.cornerPoints && b.cornerPoints.length === 4) {
+              pts = b.cornerPoints.map(p => mapVideoPointToCanvas(p, video, canvas));
+            } else if (b.boundingBox) {
+              const box = b.boundingBox;
+              pts = [
+                mapVideoPointToCanvas({ x: box.x, y: box.y }, video, canvas),
+                mapVideoPointToCanvas({ x: box.x + box.width, y: box.y }, video, canvas),
+                mapVideoPointToCanvas({ x: box.x + box.width, y: box.y + box.height }, video, canvas),
+                mapVideoPointToCanvas({ x: box.x, y: box.y + box.height }, video, canvas)
+              ];
+            }
+
+            if (pts) {
+              targetCorners = pts;
+              lastSeenTime = Date.now();
+            }
+
+            if (b.rawValue) {
+              onScanSuccess(b.rawValue);
+            }
+          }
+        }).catch(() => {});
+      }
+
+      // TẦNG B: jsQR phụ trợ song song
+      if (window.jsQR && (now - lastJsQrCall > 90) && !isLocked) {
+        lastJsQrCall = now;
+        try {
+          const vw = video.videoWidth || 640;
+          const vh = video.videoHeight || 480;
+          const targetW = 420;
+          const targetH = Math.round((vh * targetW) / vw);
+
+          if (offscreenCanvas.width !== targetW || offscreenCanvas.height !== targetH) {
+            offscreenCanvas.width = targetW;
+            offscreenCanvas.height = targetH;
+          }
+
+          offscreenCtx.drawImage(video, 0, 0, targetW, targetH);
+          const imgData = offscreenCtx.getImageData(0, 0, targetW, targetH);
+          const code = jsQR(imgData.data, targetW, targetH, { inversionAttempts: "dontInvert" });
+
+          if (code && code.data) {
+            const scaleX = vw / targetW;
+            const scaleY = vh / targetH;
+            const loc = code.location;
+            const pts = [
+              mapVideoPointToCanvas({ x: loc.topLeftCorner.x * scaleX, y: loc.topLeftCorner.y * scaleY }, video, canvas),
+              mapVideoPointToCanvas({ x: loc.topRightCorner.x * scaleX, y: loc.topRightCorner.y * scaleY }, video, canvas),
+              mapVideoPointToCanvas({ x: loc.bottomRightCorner.x * scaleX, y: loc.bottomRightCorner.y * scaleY }, video, canvas),
+              mapVideoPointToCanvas({ x: loc.bottomLeftCorner.x * scaleX, y: loc.bottomLeftCorner.y * scaleY }, video, canvas)
+            ];
+            targetCorners = pts;
+            lastSeenTime = Date.now();
+            onScanSuccess(code.data);
+          }
+        } catch(e) {}
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const isRecent = (Date.now() - lastSeenTime) < 350;
+      if (isRecent && targetCorners) {
+        if (!currentCorners) {
+          currentCorners = targetCorners.map(p => ({ ...p }));
+        } else {
+          for (let i = 0; i < 4; i++) {
+            currentCorners[i].x += (targetCorners[i].x - currentCorners[i].x) * 0.45;
+            currentCorners[i].y += (targetCorners[i].y - currentCorners[i].y) * 0.45;
+          }
+        }
+        const isSuccess = Date.now() < lockUntilTime;
+        drawTrackingFrame(ctx, currentCorners, isSuccess, currentScanIsWrong);
+      } else {
+        currentCorners = null;
+      }
+    }
+
+    trackerRaf = requestAnimationFrame(loop);
+  }
+
+  trackerRaf = requestAnimationFrame(loop);
+}
+
+// ==========================================
+// XỬ LÝ KHI QUÉT ĐƯỢC MÃ QR VÀ HIỂN THỊ THÔNG TIN
+// ==========================================
+function onScanSuccess(decodedText, decodedResult) {
+  let now = Date.now();
+  let id = cleanID(decodedText);
+  if (!id) return;
+
+  if (id === lastScanned && (now - lastScanTime) < 1500) {
+    return;
+  }
+  lastScanned = id;
+  lastScanTime = now;
+
+  lockUntilTime = now + 1200;
+  isLocked = true;
+  setTimeout(() => { isLocked = false; }, 1200);
+
+  if (decodedResult && decodedResult.result && decodedResult.result.resultPoints) {
+    const pts = decodedResult.result.resultPoints;
+    const canvas = document.getElementById("qrTrackerCanvas");
+    const video = document.querySelector("#reader video");
+    if (canvas && video && pts.length >= 3) {
+      let mapped = pts.map(p => mapVideoPointToCanvas(p, video, canvas));
+      if (mapped.length === 3) {
+        mapped.push({
+          x: mapped[0].x + mapped[2].x - mapped[1].x,
+          y: mapped[0].y + mapped[2].y - mapped[1].y
+        });
+      }
+      targetCorners = mapped;
+      lastSeenTime = now;
+    }
+  }
+
+  let apiUrl = "/api/asset/" + encodeURIComponent(id);
+  if (isRoleRequired && selectedRoom) {
+    apiUrl += "?scan_room=" + encodeURIComponent(selectedRoom) + "&scan_building=" + encodeURIComponent(selectedBuilding);
+  }
+
+  fetch(apiUrl)
+    .then(res => res.json())
+    .then(data => {
+      if (data.status === "ok") {
+        let a = data.data;
+        let isWrong = Boolean(data.is_wrong_room);
+        let isWrongAssign = Boolean(data.is_wrong_assignment);
+        currentScanIsWrong = (isWrong || isWrongAssign);
+
+        triggerCameraFlash(currentScanIsWrong);
+
+        // 1. Cập nhật Banner kiểm tra phòng
+        const alertBadge = document.getElementById("roomAlertBadge");
+        const alertIcon = document.getElementById("roomAlertIcon");
+        const alertTitle = document.getElementById("roomAlertTitle");
+        const alertMsg1 = document.getElementById("roomAlertMsg1");
+        const alertMsg2 = document.getElementById("roomAlertMsg2");
+
+        if (isWrongAssign) {
+          alertBadge.className = "room-alert-badge wrong";
+          alertIcon.innerText = "🚨";
+          alertTitle.innerText = "CẢNH BÁO: SAI KHU VỰC PHÂN CÔNG!";
+          alertMsg1.innerHTML = `<span style="color:#ef4444;font-weight:700;">${data.assignment_warning || 'Kiểm kê ngoài khu vực được giao!'}</span>`;
+          alertMsg2.innerHTML = `Vị trí đang quét: <b style="color:#ef4444;">Tòa ${data.scanned_building || '—'} - Phòng ${data.scanned_room}</b> (Đã tự động ghi nhận cảnh báo phân công).`;
+          setCameraStatus(`🚨 CẢNH BÁO: Quét sai khu vực được phân công!`, true, false);
+          alertBadge.style.display = "flex";
+        } else if (isRoleRequired && selectedRoom) {
+          if (isWrong) {
+            alertBadge.className = "room-alert-badge wrong";
+            alertIcon.innerText = "🚨";
+            alertTitle.innerText = "CẢNH BÁO: TÀI SẢN SAI PHÒNG!";
+            alertMsg1.innerHTML = `Vị trí đúng trong hệ thống: <b>Tòa ${data.real_building || '—'} - Phòng ${data.real_room || '—'}</b>`;
+            alertMsg2.innerHTML = `Vị trí đang quét: <b style="color:#ef4444;">Tòa ${data.scanned_building || '—'} - Phòng ${data.scanned_room}</b> (Đã tự động lưu cảnh báo).`;
+            setCameraStatus(`🚨 CẢNH BÁO SAI PHÒNG: Mã ${a.ID_assets} thuộc Phòng ${data.real_room}!`, true, false);
+          } else {
+            alertBadge.className = "room-alert-badge correct";
+            alertIcon.innerText = "✔";
+            alertTitle.innerText = "ĐÚNG VỊ TRÍ KIỂM KÊ";
+            alertMsg1.innerHTML = `Tài sản khớp chính xác với <b>Tòa ${data.scanned_building || '—'} - Phòng ${data.scanned_room}</b>.`;
+            alertMsg2.innerHTML = `Mã thiết bị: <b>${a.ID_assets}</b> (${a.Type_asset || 'Thiết bị'}).`;
+            setCameraStatus(`✔ ĐÚNG PHÒNG: Mã ${a.ID_assets} tại Phòng ${data.scanned_room}`, false, true);
+          }
+          alertBadge.style.display = "flex";
+        } else {
+          // Sinh viên (User) quét trực tiếp
+          alertBadge.className = "room-alert-badge correct";
+          alertIcon.innerText = "✔";
+          alertTitle.innerText = "NHẬN DIỆN THÀNH CÔNG";
+          alertMsg1.innerHTML = `Mã tài sản: <b>${a.ID_assets}</b> (${a.Type_asset || 'Thiết bị'}).`;
+          alertMsg2.innerHTML = `Vị trí: <b>Tòa ${a.Auditorium || '—'} - Tầng ${a.Floor || '—'} - Phòng ${a.Room || '—'}</b>.`;
+          alertBadge.style.display = "flex";
+          setCameraStatus(`✔ Đã nhận diện mã: ${a.ID_assets}`, false, true);
+        }
+
+        // 2. Điền ĐẦY ĐỦ 100% dữ liệu vào Thẻ Thông Tin Chi Tiết
+        const card = document.getElementById("assetCard");
+        card.style.display = "block";
+        card.className = "asset-detail-card " + (isWrong ? "mismatched" : "matched");
+
+        const statusPill = document.getElementById("cardStatusPill");
+        if (isRoleRequired && selectedRoom) {
+          if (isWrong) {
+            statusPill.className = "card-status-pill wrong";
+            statusPill.innerHTML = "● Cảnh báo: Sai phòng";
+          } else {
+            statusPill.className = "card-status-pill";
+            statusPill.innerHTML = "● Khớp phòng kiểm kê";
+          }
+        } else {
+          statusPill.className = "card-status-pill";
+          statusPill.innerHTML = "● Thông tin tài sản";
+        }
+
+        document.getElementById("assetName").innerText = a.Type_asset || "Thiết bị trường học";
+        document.getElementById("assetID").innerText = "Mã tài sản: " + (a.ID_assets || id);
+        document.getElementById("assetAud").innerText = a.Auditorium || "—";
+        document.getElementById("assetFloor").innerText = a.Floor ? ("Tầng " + a.Floor) : "—";
+        document.getElementById("assetRoom").innerText = a.Room || "—";
+        document.getElementById("assetStatus").innerText = a.Status || "Đang hoạt động";
+        document.getElementById("assetYear").innerText = a.Year || "2024";
+        document.getElementById("assetOrigin").innerText = a.Origin || "Việt Nam";
+        document.getElementById("assetNotes").innerText = a.Notes || a.Description || "Không có ghi chú thêm.";
+
+        // Điểm ATS
+        const ats = parseInt(a.ATS || 100, 10);
+        document.getElementById("atsScoreText").innerText = ats + " / 100";
+        const atsFill = document.getElementById("atsProgressFill");
+        atsFill.style.width = Math.max(5, Math.min(100, ats)) + "%";
+        if (ats < 70) {
+          atsFill.style.background = "#ef4444";
+        } else if (ats < 85) {
+          atsFill.style.background = "#f59e0b";
+        } else {
+          atsFill.style.background = "linear-gradient(90deg, #10b981, #059669)";
+        }
+
+        // Cập nhật đường link các nút
+        let detailUrl = "/asset/" + encodeURIComponent(a.ID_assets);
+        if (isRoleRequired && selectedRoom) {
+          detailUrl += "?scan_room=" + encodeURIComponent(selectedRoom) + "&scan_building=" + encodeURIComponent(selectedBuilding);
+        }
+        document.getElementById("detailBtn").href = detailUrl;
+        document.getElementById("reportBtn").onclick = function() {
+          location = "/report/" + encodeURIComponent(a.ID_assets);
+        };
+        document.getElementById("updateBtn").href = "/asset/" + encodeURIComponent(a.ID_assets) + "/edit";
+
+        // Cuộn mượt mà ngay đến Thẻ Chi Tiết để người dùng thấy ngay toàn bộ thông tin
+        setTimeout(() => {
+          card.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 180);
+
+      } else {
+        setCameraStatus(data.message || ("Không tìm thấy thông tin tài sản: " + id), true);
+        playBeep(false);
+      }
+    })
+    .catch(err => {
+      console.error(err);
+      setCameraStatus("Lỗi kết nối khi tra cứu mã: " + id, true);
+    });
+}
+
+// ==========================================
+// KHỞI ĐỘNG CAMERA NHẠY VÀ MƯỢT
+// ==========================================
+async function startScanner() {
+  if (scannerStarted || scannerStarting) return;
+  scannerStarting = true;
+  setCameraStatus("Đang yêu cầu quyền truy cập Camera…");
+
+  try {
+    const cameras = await Html5Qrcode.getCameras();
+    if (!cameras || cameras.length === 0) throw new Error("Không tìm thấy camera");
+
+    const rearCamera = cameras.find(c => /back|rear|environment|sau/i.test(c.label)) || cameras[cameras.length - 1];
+
+    document.getElementById("cameraPlaceholder").style.display = "none";
+    document.getElementById("reader").style.display = "block";
+
+    await html5QrCode.start(
+      rearCamera.id,
+      {
+        fps: 25,
+        qrbox: (w, h) => ({
+          width: Math.floor(w * 0.95),
+          height: Math.floor(h * 0.95)
+        }),
+        aspectRatio: 1.0,
+        experimentalFeatures: {
+          useBarCodeDetectorIfSupported: true
+        }
+      },
+      onScanSuccess,
+      () => {}
+    );
+
+    scannerStarted = true;
+    setCameraStatus("Camera đã mở — khung nhận diện sẽ tự bám và nháy đèn khi bắt được QR.", false, true);
+
+    startTrackingLoop();
+  } catch (err) {
+    console.warn("Không thể mở camera:", err);
+    document.getElementById("reader").style.display = "none";
+    document.getElementById("cameraPlaceholder").style.display = "flex";
+    setCameraStatus("Không thể mở camera. Vui lòng cấp quyền camera để quét.", true);
+  } finally {
+    scannerStarting = false;
+  }
+}
+
+updateCameraState();
+</script>
+
+</body>
+</html>

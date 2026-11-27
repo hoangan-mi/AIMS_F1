@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AIMS | Báo cáo tổng hợp hệ thống</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <style>
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .kpi-card {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-card.highlight {
+      border-color: #fdba74;
+      background: linear-gradient(135deg, #fff7ed 0%, #ffffff 100%);
+    }
+    .kpi-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #64748b;
+      margin-bottom: 8px;
+    }
+    .kpi-val {
+      font-size: 32px;
+      font-weight: 850;
+      color: var(--navy);
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: #64748b;
+    }
+
+    /* ATS Gauge Bar */
+    .ats-dist-bar {
+      display: flex;
+      height: 22px;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 14px 0 10px;
+      background: #e2e8f0;
+    }
+    .ats-segment {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 11px;
+      font-weight: 700;
+      transition: width 0.3s ease;
+    }
+    .ats-legend {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+    }
+
+    .report-section {
+      margin-bottom: 30px;
+    }
+    .section-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media(max-width: 900px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar">
+  <div class="brand">
+    <span class="brand-mark">UTT</span>
+    <span class="brand-copy"><strong>AIMS</strong><small>ASSET INTELLIGENCE</small></span>
+  </div>
+  <a href="/">⌂ &nbsp;Tổng quan</a>
+  <a href="/assets">▣ &nbsp;Danh sách tài sản</a>
+  <a href="/scan">◉ &nbsp;Quét QR</a>
+  <a href="/history">◷ &nbsp;Lịch sử quét</a>
+  <a href="/abnormal">⚠ &nbsp;Tài sản bất thường</a>
+  <a href="/asset/add">＋ &nbsp;Thêm tài sản</a>
+  <a href="/liquidated-assets">⊘ &nbsp;Tài sản thanh lý</a>
+  <a href="/password-requests">📋 &nbsp;Yêu cầu mật khẩu</a>
+  <a href="/admin/users">👥 &nbsp;Quản lý tài khoản</a>
+  <a href="/admin/qr-management">🖨 &nbsp;Quản lý & Xuất QR</a>
+  <a class="active" href="/admin/reports">📊 &nbsp;Báo cáo tổng hợp</a>
+  <a href="/admin/assignments">📌 &nbsp;Phân công kiểm kê</a>
+  <a href="/my-reports">🛠 &nbsp;Báo hỏng của tôi</a>
+  <a href="/track-report">🔍 &nbsp;Tra cứu báo hỏng</a>
+  <a href="/profile">👤 &nbsp;Thông tin tài khoản</a>
+  <a href="/change-password">🔑 &nbsp;Đổi mật khẩu</a>
+  <div class="logout"><a href="/logout">↪ &nbsp;Đăng xuất</a></div>
+</aside>
+
+<main class="content">
+  <p class="page-eyebrow">Giám sát & Chỉ số điều hành</p>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
+    <div>
+      <h1>Báo cáo tổng hợp toàn hệ thống</h1>
+      <p class="subtitle" style="margin-bottom:0;">Theo dõi tình hình tài sản, kết quả kiểm kê và chỉ số chất lượng ATS trên toàn trường.</p>
+    </div>
+    <a href="/admin/reports/export-excel" class="btn primary">
+      📥 Xuất báo cáo Excel (.xlsx)
+    </a>
+  </div>
+
+  <div style="margin-top:24px;"></div>
+
+  <!-- 1. CÁC CHỈ SỐ KPI ĐIỀU HÀNH CỐT LÕI -->
+  <div class="kpi-grid">
+    <div class="kpi-card highlight">
+      <div class="kpi-title">⭐ Chỉ số ATS toàn hệ thống</div>
+      <div class="kpi-val" style="color:#ea580c;">{{ "%.1f"|format(avg_ats) }}<small style="font-size:18px;color:#64748b;">/100</small></div>
+      <div class="kpi-sub">
+        {% if avg_ats >= 85 %}
+          <span style="color:#15803d;font-weight:700;">● Tình trạng xuất sắc</span>
+        {% elif avg_ats >= 70 %}
+          <span style="color:#d97706;font-weight:700;">● Khá tốt, cần bảo trì</span>
+        {% else %}
+          <span style="color:#dc2626;font-weight:700;">● Báo động, nhiều hư hỏng</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-title">📦 Tổng số tài sản</div>
+      <div class="kpi-val">{{ total_assets }}</div>
+      <div class="kpi-sub">Hoạt động: <b>{{ active_assets }}</b> | Đã thanh lý: <b>{{ liquidated_count }}</b></div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-title">📋 Tiến độ kiểm kê</div>
+      <div class="kpi-val" style="color:#2563eb;">{{ "%.1f"|format(audit_rate) }}%</div>
+      <div class="kpi-sub">Đã quét <b>{{ audited_count }}</b> / {{ active_assets }} tài sản</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-title">🚨 Báo hỏng & Cảnh báo</div>
+      <div class="kpi-val" style="color:#dc2626;">{{ total_unresolved_alerts }}</div>
+      <div class="kpi-sub">Báo hỏng: <b>{{ damage_count }}</b> | Sai phòng: <b>{{ wrong_room_count }}</b></div>
+    </div>
+  </div>
+
+  <!-- 2. PHÂN TÍCH CHỈ SỐ ATS VÀ CHẤT LƯỢNG TÀI SẢN -->
+  <div class="report-section">
+    <div class="card">
+      <h3 style="margin:0 0 8px;font-size:16px;">Phân bố chất lượng tài sản theo thang điểm ATS</h3>
+      <p style="color:#64748b;font-size:13px;margin:0 0 16px;">Thang đo tự động tính dựa trên năm đưa vào sử dụng (khấu hao mỗi năm) và các sự cố hỏng hóc thực tế.</p>
+      
+      <div class="ats-dist-bar">
+        <div class="ats-segment" style="width:{{ ats_good_pct }}%;background:#10b981;" title="ATS Tốt: {{ ats_good_count }} tài sản">
+          {% if ats_good_pct > 8 %}{{ "%.0f"|format(ats_good_pct) }}%{% endif %}
+        </div>
+        <div class="ats-segment" style="width:{{ ats_fair_pct }}%;background:#f59e0b;" title="ATS Khá: {{ ats_fair_count }} tài sản">
+          {% if ats_fair_pct > 8 %}{{ "%.0f"|format(ats_fair_pct) }}%{% endif %}
+        </div>
+        <div class="ats-segment" style="width:{{ ats_poor_pct }}%;background:#ef4444;" title="ATS Kém: {{ ats_poor_count }} tài sản">
+          {% if ats_poor_pct > 8 %}{{ "%.0f"|format(ats_poor_pct) }}%{% endif %}
+        </div>
+      </div>
+
+      <div class="ats-legend">
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#10b981;"></div>
+          <span>Tốt (85-100 điểm): <b>{{ ats_good_count }}</b> tài sản ({{ "%.1f"|format(ats_good_pct) }}%)</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#f59e0b;"></div>
+          <span>Khá (70-84 điểm): <b>{{ ats_fair_count }}</b> tài sản ({{ "%.1f"|format(ats_fair_pct) }}%)</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:#ef4444;"></div>
+          <span>Kém / Cần bảo trì (&lt;70 điểm): <b>{{ ats_poor_count }}</b> tài sản ({{ "%.1f"|format(ats_poor_pct) }}%)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <!-- 3. TOP TÀI SẢN CÓ ĐIỂM ATS THẤP CẦN BẢO TRÌ GẤP -->
+    <div class="report-section">
+      <div class="section-title">
+        <span>⚠️ Thiết bị ATS thấp nhất (&lt; 70)</span>
+      </div>
+      <div class="card" style="padding:16px;">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mã tài sản</th>
+                <th>Tên thiết bị</th>
+                <th>Vị trí</th>
+                <th>Điểm ATS</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for a in low_ats_assets[:8] %}
+              <tr>
+                <td><strong style="font-family:monospace;">{{ a.ID_assets }}</strong></td>
+                <td>{{ a.Type_asset }}</td>
+                <td>Tòa {{ a.Auditorium }} - P.{{ a.Room }}</td>
+                <td>
+                  <span style="color:#dc2626;font-weight:800;font-size:14px;">{{ a.ATS_value }}%</span>
+                </td>
+                <td style="text-align:right;">
+                  <a href="/asset/{{ a.ID_assets }}" class="btn secondary" style="padding:4px 8px;font-size:11px;">Xem</a>
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="5" class="empty">Không có tài sản nào dưới 70 điểm ATS. Toàn bộ tài sản đều ở trạng thái tốt!</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. THỐNG KÊ TÌNH HÌNH TÀI SẢN THEO TÒA NHÀ & TẦNG -->
+    <div class="report-section">
+      <div class="section-title">
+        <span>🏢 Tình hình & ATS theo Tòa nhà</span>
+      </div>
+      <div class="card" style="padding:16px;">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Khu vực / Tòa</th>
+                <th>Số lượng tài sản</th>
+                <th>Đã kiểm kê</th>
+                <th>ATS Trung bình</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for bld, binfo in building_stats.items() %}
+              <tr>
+                <td><strong>🏢 Tòa {{ bld }}</strong></td>
+                <td>{{ binfo.total }} thiết bị</td>
+                <td>
+                  <b>{{ binfo.audited }}</b> ({{ "%.1f"|format(binfo.audited / binfo.total * 100 if binfo.total > 0 else 0) }}%)
+                </td>
+                <td>
+                  <strong style="color:{% if binfo.avg_ats >= 85 %}#15803d{% elif binfo.avg_ats >= 70 %}#d97706{% else %}#dc2626{% endif %};">
+                    {{ "%.1f"|format(binfo.avg_ats) }} / 100
+                  </strong>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:20px;border-top:1px solid var(--line);padding-top:16px;">
+          <h4 style="margin:0 0 10px;font-size:14px;">Phân bố Top 5 nhóm tài sản phổ biến nhất:</h4>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            {% for tname, tcount in top_types %}
+            <div style="display:flex;justify-content:space-between;font-size:13px;">
+              <span>{{ tname }}</span>
+              <b>{{ tcount }} cái ({{ "%.1f"|format(tcount / active_assets * 100 if active_assets > 0 else 0) }}%)</b>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. KẾT QUẢ KIỂM KÊ & LỊCH SỬ GẦN ĐÂY -->
+  <div class="report-section">
+    <div class="section-title">
+      <span>⏱ Thống kê kết quả kiểm kê gần đây</span>
+      <a href="/history" class="detail" style="font-size:13px;">Xem toàn bộ lịch sử &rarr;</a>
+    </div>
+    <div class="card" style="padding:20px;">
+      <div class="insight-grid" style="margin-top:0;margin-bottom:18px;">
+        <div class="insight">
+          <span class="insight-label">Tổng lượt quét kiểm kê</span>
+          <span class="insight-value">{{ total_scans }} lượt</span>
+        </div>
+        <div class="insight">
+          <span class="insight-label">Cảnh báo sai phòng đã phát hiện</span>
+          <span class="insight-value" style="color:#ef4444;">{{ wrong_room_count }} trường hợp</span>
+        </div>
+        <div class="insight">
+          <span class="insight-label">Cảnh báo sai khu vực phân công</span>
+          <span class="insight-value" style="color:#f59e0b;">{{ wrong_assignment_count }} trường hợp</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+</div>
+</body>
+</html>

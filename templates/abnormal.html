@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AIMS | Cảnh báo & Báo hỏng</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <style>
+    .badge-wrong-room { background: #fee2e2; color: #dc2626; font-weight: 700; padding: 4px 8px; border-radius: 6px; font-size: 11px; }
+    .badge-damage { background: #fef3c7; color: #d97706; font-weight: 700; padding: 4px 8px; border-radius: 6px; font-size: 11px; }
+    .badge-assignment { background: #fff1f2; color: #e11d48; border: 1px solid #fecdd3; font-weight: 700; padding: 4px 8px; border-radius: 6px; font-size: 11px; }
+    
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-box {
+      background: white;
+      border-radius: 16px;
+      width: 500px;
+      max-width: 100%;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+      animation: rise 0.25s ease;
+    }
+    .modal-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .modal-hdr h3 { margin: 0; font-size: 18px; color: var(--navy); }
+    .close-modal { font-size: 22px; cursor: pointer; color: #94a3b8; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+    .form-group label { font-size: 12px; font-weight: 700; color: #475569; }
+    .form-group select, .form-group textarea { width: 100%; font-size: 13px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar">
+  <div class="brand">
+    <span class="brand-mark">UTT</span>
+    <span class="brand-copy"><strong>AIMS</strong><small>ASSET INTELLIGENCE</small></span>
+  </div>
+  <a href="/">⌂ &nbsp;Tổng quan</a>
+  <a href="/assets">▣ &nbsp;Danh sách tài sản</a>
+  <a href="/scan">◉ &nbsp;Quét QR</a>
+  <a href="/history">◷ &nbsp;Lịch sử quét</a>
+  <a class="active" href="/abnormal">⚠ &nbsp;Tài sản bất thường</a>
+  {% if session.role in ['admin', 'manager'] %}
+  <a href="/asset/add">＋ &nbsp;Thêm tài sản</a>
+  <a href="/liquidated-assets">⊘ &nbsp;Tài sản thanh lý</a>
+  <a href="/password-requests">📋 &nbsp;Yêu cầu mật khẩu</a>
+  {% endif %}
+  {% if session.role == 'admin' %}
+  <a href="/admin/users">👥 &nbsp;Quản lý tài khoản</a>
+  <a href="/admin/qr-management">🖨 &nbsp;Quản lý & Xuất QR</a>
+  <a href="/admin/reports">📊 &nbsp;Báo cáo tổng hợp</a>
+  <a href="/admin/assignments">📌 &nbsp;Phân công kiểm kê</a>
+  {% endif %}
+  <a href="/my-reports">🛠 &nbsp;Báo hỏng của tôi</a>
+  <a href="/track-report">🔍 &nbsp;Tra cứu báo hỏng</a>
+  <a href="/profile">👤 &nbsp;Thông tin tài khoản</a>
+  <a href="/change-password">🔑 &nbsp;Đổi mật khẩu</a>
+  <div class="logout"><a href="/logout">↪ &nbsp;Đăng xuất</a></div>
+</aside>
+
+<main class="content">
+  <p class="page-eyebrow">Cần xử lý</p>
+  <h1>Tài sản bất thường & Báo hỏng</h1>
+  <p class="subtitle">Theo dõi, tiếp nhận, cập nhật tiến độ xử lý và phản hồi cho người báo hỏng trong hệ thống.</p>
+
+  <section class="card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>STT</th>
+            <th>Mã sự cố / Mã tài sản</th>
+            <th>Loại cảnh báo</th>
+            <th>Phòng đúng / Quét</th>
+            <th>Mô tả sự cố</th>
+            <th>Tiến độ / Phản hồi</th>
+            <th>Thời gian / Người báo</th>
+            <th style="text-align:right;">Thao tác xử lý</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in abnormal_assets %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td>
+              {% if a.report_code %}
+                <span style="font-family:monospace;font-weight:800;color:#2563eb;display:block;font-size:12px;">{{ a.report_code }}</span>
+              {% endif %}
+              <a href="/asset/{{ a.asset_id }}" class="detail" style="font-size:13px;"><b>{{ a.asset_id }}</b></a>
+            </td>
+            <td>
+              {% if a.type_alert == "wrong_room" %}
+                <span class="badge-wrong-room">● Sai phòng</span>
+              {% elif a.type_alert == "damage" %}
+                <span class="badge-damage">● Báo hỏng</span>
+              {% elif a.type_alert == "wrong_assignment" %}
+                <span class="badge-assignment">● Sai phân công</span>
+              {% else %}
+                <span class="badge-wrong-room">{{ a.type_alert }}</span>
+              {% endif %}
+            </td>
+            <td>
+              <div>Đúng: <b>{{ a.expected_room or '—' }}</b></div>
+              <small style="color:#64748b;">Quét: {{ a.scanned_room or '—' }}</small>
+            </td>
+            <td>
+              <span style="font-size:13px;">{{ a.description or '—' }}</span>
+            </td>
+            <td>
+              {% if a.type_alert == "damage" %}
+                <span style="font-size:12px;font-weight:700;color:{% if a.status in ['đã xử lý', 'resolved'] %}#15803d{% elif a.status in ['đang xử lý', 'in_progress'] %}#0284c7{% elif a.status in ['từ chối', 'rejected'] %}#dc2626{% else %}#d97706{% endif %};">
+                  Trạng thái: {{ a.status or 'tiếp nhận' }}
+                </span>
+                {% if a.feedback_note %}
+                  <div style="font-size:11px;color:#475569;margin-top:2px;">💬 {{ a.feedback_note }}</div>
+                {% endif %}
+              {% else %}
+                <span style="font-size:12px;color:#64748b;">{{ a.status or 'open' }}</span>
+              {% endif %}
+            </td>
+            <td>
+              <div style="font-size:12px;">{{ a.time }}</div>
+              <small style="color:#64748b;">Bởi: <b>{{ a.user }}</b></small>
+            </td>
+            <td style="text-align:right;white-space:nowrap;">
+              {% if a.type_alert == "damage" %}
+                <button type="button" class="btn secondary" style="padding:6px 10px;font-size:12px;" onclick='openHandleModal({{ a|tojson|safe }})'>✏ Cập nhật tiến độ</button>
+              {% endif %}
+
+              <form action="/delete_abnormal" method="post" style="display:inline;" onsubmit="return confirm('Xác nhận đánh dấu ĐÃ XỬ LÝ cảnh báo này?');">
+                <input type="hidden" name="asset_id" value="{{ a.asset_id }}">
+                <input type="hidden" name="time" value="{{ a.time }}">
+                <button type="submit" style="padding:7px 11px;font-size:12px;background:#10b981;color:white;border:0;border-radius:6px;font-weight:700;cursor:pointer;">✔ Hoàn tất</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" class="empty">Không có tài sản nào đang ở trạng thái bất thường.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</div>
+
+<!-- MODAL CẬP NHẬT TIẾN ĐỘ BÁO HỎNG -->
+<div class="modal-overlay" id="handleModal">
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <h3>✏ Cập nhật tiến độ & Phản hồi báo hỏng</h3>
+      <span class="close-modal" onclick="closeHandleModal()">&times;</span>
+    </div>
+    <form id="handleForm" method="POST">
+      <input type="hidden" name="alert_id" id="h_alert_id">
+      
+      <div class="form-group">
+        <label>Mã báo cáo / Tài sản</label>
+        <input type="text" id="h_info" disabled style="background:#f1f5f9;font-weight:700;">
+      </div>
+
+      <div class="form-group">
+        <label>Trạng thái tiếp nhận & Xử lý *</label>
+        <select name="status" id="h_status" required>
+          <option value="tiếp nhận">⏳ Đã tiếp nhận (Chờ kỹ thuật xử lý)</option>
+          <option value="đang xử lý">⚙ Đang sửa chữa / Xử lý kỹ thuật</option>
+          <option value="đã xử lý">✔ Đã xử lý hoàn tất (Khắc phục xong)</option>
+          <option value="từ chối">✖ Từ chối / Đóng yêu cầu (Không có lỗi / không hợp lệ)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Ghi chú phản hồi cho người báo hỏng *</label>
+        <textarea name="feedback_note" id="h_feedback" rows="3" required placeholder="Ví dụ: Đã cử kỹ thuật kiểm tra và thay thế bàn phím mới; Đang chờ linh kiện bảo hành..."></textarea>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn secondary btn-sm" onclick="closeHandleModal()">Hủy</button>
+        <button type="submit" class="btn primary btn-sm">Lưu cập nhật</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openHandleModal(alertObj) {
+  document.getElementById('handleForm').action = '/admin/report/' + alertObj.id + '/update-status';
+  document.getElementById('h_alert_id').value = alertObj.id;
+  document.getElementById('h_info').value = (alertObj.report_code ? (alertObj.report_code + ' - ') : '') + alertObj.asset_id;
+  
+  let st = (alertObj.status || 'tiếp nhận').toLowerCase();
+  if (st.includes('đã xử lý') || st.includes('resolved')) st = 'đã xử lý';
+  else if (st.includes('đang xử lý') || st.includes('progress')) st = 'đang xử lý';
+  else if (st.includes('từ chối') || st.includes('rejected')) st = 'từ chối';
+  else st = 'tiếp nhận';
+
+  document.getElementById('h_status').value = st;
+  document.getElementById('h_feedback').value = alertObj.feedback_note || '';
+  document.getElementById('handleModal').classList.add('active');
+}
+function closeHandleModal() {
+  document.getElementById('handleModal').classList.remove('active');
+}
+window.onclick = function(e) {
+  if (e.target == document.getElementById('handleModal')) closeHandleModal();
+}
+</script>
+</body>
+</html>

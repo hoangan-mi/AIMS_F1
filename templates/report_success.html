@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Báo cáo thành công - AIMS UTT</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <style>
+    body {
+      font-family: "Be Vietnam Pro", -apple-system, sans-serif;
+      background: radial-gradient(circle at 0 0, #fff0e7 0, transparent 32%), #f6f8fb;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px;
+      box-sizing: border-box;
+    }
+    .box {
+      background: white;
+      padding: 36px 30px;
+      border-radius: 20px;
+      box-shadow: 0 16px 45px rgba(23, 32, 51, .09);
+      text-align: center;
+      width: 480px;
+      max-width: 100%;
+    }
+    .code-box {
+      background: #eff6ff;
+      border: 1.5px dashed #3b82f6;
+      border-radius: 12px;
+      padding: 14px;
+      margin: 20px 0;
+    }
+    .code-val {
+      font-family: monospace;
+      font-size: 20px;
+      font-weight: 850;
+      color: #1d4ed8;
+      letter-spacing: 1px;
+    }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 22px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="box">
+  <div style="font-size:48px;">✅</div>
+  <h2 style="margin:12px 0 6px;color:var(--navy);">Báo cáo hư hỏng đã được gửi!</h2>
+  <p style="color:#64748b;font-size:14px;margin:0 0 16px;">Ban Quản trị khoa Công trình đã tiếp nhận thông tin sự cố đối với thiết bị <b>{{ asset.ID_assets }}</b>.</p>
+
+  {% if report_code %}
+  <div class="code-box">
+    <div style="font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;margin-bottom:6px;">Mã báo cáo của bạn:</div>
+    <div class="code-val" id="reportCodeText">{{ report_code }}</div>
+    <button type="button" style="margin-top:8px;background:white;border:1px solid #93c5fd;color:#1d4ed8;padding:5px 12px;border-radius:6px;font-size:12px;cursor:pointer;" onclick="navigator.clipboard.writeText('{{ report_code }}'); alert('Đã sao chép mã: {{ report_code }}');">
+      📋 Sao chép mã báo cáo
+    </button>
+  </div>
+  <p style="font-size:12px;color:#64748b;margin:0;">Bạn có thể dùng mã này để theo dõi tiến độ tiếp nhận và xử lý sửa chữa bất cứ lúc nào.</p>
+  {% endif %}
+
+  <div class="actions">
+    <a href="/my-reports" class="btn primary" style="width:100%;">🛠 Theo dõi báo hỏng này</a>
+    <a href="/scan" class="btn secondary" style="width:100%;">◉ Tiếp tục quét mã QR</a>
+  </div>
+</div>
+
+</body>
+</html>

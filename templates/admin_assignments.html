@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AIMS | Phân công kiểm kê</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <style>
+    .badge-assign-active { background: #dcfce7; color: #15803d; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 11px; }
+    .badge-assign-done { background: #e2e8f0; color: #475569; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 11px; }
+    .badge-assign-cancel { background: #fee2e2; color: #dc2626; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 11px; }
+    
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-box {
+      background: white;
+      border-radius: 16px;
+      width: 540px;
+      max-width: 100%;
+      padding: 26px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+      animation: rise 0.25s ease;
+    }
+    .modal-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .modal-hdr h3 { margin: 0; font-size: 18px; color: var(--navy); }
+    .close-modal { font-size: 22px; cursor: pointer; color: #94a3b8; }
+    .close-modal:hover { color: #1e293b; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .form-grid.full { grid-template-columns: 1fr; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group label { font-size: 12px; font-weight: 700; color: #475569; }
+    .form-group input, .form-group select, .form-group textarea { width: 100%; font-size: 13px; }
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    .area-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #eff6ff;
+      color: #1e40af;
+      border: 1px solid #bfdbfe;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar">
+  <div class="brand">
+    <span class="brand-mark">UTT</span>
+    <span class="brand-copy"><strong>AIMS</strong><small>ASSET INTELLIGENCE</small></span>
+  </div>
+  <a href="/">⌂ &nbsp;Tổng quan</a>
+  <a href="/assets">▣ &nbsp;Danh sách tài sản</a>
+  <a href="/scan">◉ &nbsp;Quét QR</a>
+  <a href="/history">◷ &nbsp;Lịch sử quét</a>
+  <a href="/abnormal">⚠ &nbsp;Tài sản bất thường</a>
+  <a href="/asset/add">＋ &nbsp;Thêm tài sản</a>
+  <a href="/liquidated-assets">⊘ &nbsp;Tài sản thanh lý</a>
+  <a href="/password-requests">📋 &nbsp;Yêu cầu mật khẩu</a>
+  <a href="/admin/users">👥 &nbsp;Quản lý tài khoản</a>
+  <a href="/admin/qr-management">🖨 &nbsp;Quản lý & Xuất QR</a>
+  <a href="/admin/reports">📊 &nbsp;Báo cáo tổng hợp</a>
+  <a class="active" href="/admin/assignments">📌 &nbsp;Phân công kiểm kê</a>
+  <a href="/my-reports">🛠 &nbsp;Báo hỏng của tôi</a>
+  <a href="/track-report">🔍 &nbsp;Tra cứu báo hỏng</a>
+  <a href="/profile">👤 &nbsp;Thông tin tài khoản</a>
+  <a href="/change-password">🔑 &nbsp;Đổi mật khẩu</a>
+  <div class="logout"><a href="/logout">↪ &nbsp;Đăng xuất</a></div>
+</aside>
+
+<main class="content">
+  <p class="page-eyebrow">Điều phối & Giám sát</p>
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
+    <div>
+      <h1>Phân công kiểm kê cho Manager</h1>
+      <p class="subtitle" style="margin-bottom:0;">Chỉ định khu vực phụ trách (Tòa, Tầng, Phòng). Hệ thống tự động cảnh báo nếu Manager kiểm kê sai khu vực.</p>
+    </div>
+    <button type="button" class="btn primary" onclick="openAssignModal()">＋ Tạo phân công mới</button>
+  </div>
+
+  <div style="margin-top:24px;"></div>
+
+  {% if success %}
+  <div class="notice notice-success" style="margin-bottom:18px;">✔ {{ success }}</div>
+  {% endif %}
+  {% if error %}
+  <div class="notice notice-danger" style="margin-bottom:18px;">⚠️ {{ error }}</div>
+  {% endif %}
+
+  <!-- DANH SÁCH PHÂN CÔNG -->
+  <section class="card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>STT</th>
+            <th>Cán bộ phụ trách (Manager)</th>
+            <th>Nhiệm vụ / Đợt kiểm kê</th>
+            <th>Khu vực phân công</th>
+            <th>Thời hạn</th>
+            <th>Trạng thái</th>
+            <th>Ghi chú</th>
+            <th style="text-align:right;">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in assignments %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td>
+              <strong>{{ a.manager_name or a.manager_username }}</strong>
+              <div style="color:#64748b;font-size:12px;">@{{ a.manager_username }}</div>
+            </td>
+            <td>
+              <strong style="color:var(--navy);">{{ a.title or 'Kiểm kê định kỳ' }}</strong>
+              <div style="color:#64748b;font-size:11px;">Giao bởi: {{ a.assigned_by }} ({{ a.assigned_at }})</div>
+            </td>
+            <td>
+              <div class="area-badge">
+                🏢 <b>Tòa {{ a.auditorium }}</b>
+                {% if a.floor != 'ALL' %}• Tầng {{ a.floor }}{% endif %}
+                {% if a.room != 'ALL' %}• P.{{ a.room }}{% endif %}
+              </div>
+            </td>
+            <td>
+              <div style="font-size:12px;">
+                <span>Từ: {{ a.start_date or '—' }}</span><br>
+                <span>Đến: <b>{{ a.end_date or '—' }}</b></span>
+              </div>
+            </td>
+            <td>
+              {% if a.status == 'active' %}
+                <span class="badge-assign-active">● Đang thực hiện</span>
+              {% elif a.status == 'completed' %}
+                <span class="badge-assign-done">✔ Đã hoàn thành</span>
+              {% else %}
+                <span class="badge-assign-cancel">✖ Đã hủy</span>
+              {% endif %}
+            </td>
+            <td>{{ a.notes or '—' }}</td>
+            <td style="text-align:right;white-space:nowrap;">
+              {% if a.status == 'active' %}
+                <form action="/admin/assignments/{{ a.id }}/toggle-status" method="POST" style="display:inline;">
+                  <input type="hidden" name="status" value="completed">
+                  <button type="submit" class="btn secondary" style="padding:4px 8px;font-size:11px;color:#15803d;" title="Đánh dấu đã hoàn tất kiểm kê">✔ Hoàn thành</button>
+                </form>
+                <form action="/admin/assignments/{{ a.id }}/toggle-status" method="POST" style="display:inline;">
+                  <input type="hidden" name="status" value="cancelled">
+                  <button type="submit" class="btn secondary" style="padding:4px 8px;font-size:11px;color:#dc2626;" title="Hủy phân công này">✖ Hủy</button>
+                </form>
+              {% endif %}
+              <form action="/admin/assignments/{{ a.id }}/delete" method="POST" style="display:inline;" onsubmit="return confirm('Xác nhận xóa phân công này?');">
+                <button type="submit" class="btn secondary" style="padding:4px 8px;font-size:11px;color:#64748b;">🗑 Xóa</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" class="empty">Chưa có phân công kiểm kê nào được tạo. Hãy bấm 'Tạo phân công mới' ở góc phải.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</div>
+
+<!-- MODAL TẠO PHÂN CÔNG MỚI -->
+<div class="modal-overlay" id="assignModal">
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <h3>＋ Phân công khu vực kiểm kê cho Manager</h3>
+      <span class="close-modal" onclick="closeAssignModal()">&times;</span>
+    </div>
+    <form action="/admin/assignments/add" method="POST">
+      <div class="form-grid full">
+        <div class="form-group">
+          <label>Chọn Cán bộ Quản lý (Manager) phụ trách *</label>
+          <select name="manager_username" required>
+            {% for m in managers %}
+            <option value="{{ m.username }}">{{ m.full_name }} ({{ m.username }} - {{ m.email }})</option>
+            {% else %}
+            <option value="manager">Manager (Quản lý)</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid full" style="margin-top:10px;">
+        <div class="form-group">
+          <label>Tên đợt / Nội dung phân công *</label>
+          <input type="text" name="title" required placeholder="ví dụ: Kiểm kê định kỳ Học kỳ 1 - Phòng 101 Tòa A2">
+        </div>
+      </div>
+
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="form-group">
+          <label>Tòa nhà phụ trách *</label>
+          <select name="auditorium" required>
+            <option value="A2">🏢 Tòa A2</option>
+            <option value="A1">🏢 Tòa A1</option>
+            <option value="ALL">🏢 Toàn bộ các tòa (A1 & A2)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Tầng phụ trách *</label>
+          <select name="floor" required>
+            <option value="ALL">-- Tất cả các tầng --</option>
+            <option value="1">Tầng 1</option>
+            <option value="2">Tầng 2</option>
+            <option value="3">Tầng 3</option>
+            <option value="4">Tầng 4</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid full" style="margin-top:10px;">
+        <div class="form-group">
+          <label>Phòng cụ thể *</label>
+          <select name="room" required>
+            <option value="ALL">-- Tất cả các phòng của Tòa / Tầng trên --</option>
+            {% for rm in rooms %}
+            <option value="{{ rm }}">Phòng {{ rm }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="form-group">
+          <label>Ngày bắt đầu</label>
+          <input type="date" name="start_date" value="{{ today }}">
+        </div>
+        <div class="form-group">
+          <label>Thời hạn hoàn thành</label>
+          <input type="date" name="end_date">
+        </div>
+      </div>
+
+      <div class="form-grid full" style="margin-top:10px;">
+        <div class="form-group">
+          <label>Ghi chú / Yêu cầu cụ thể</label>
+          <textarea name="notes" rows="2" placeholder="Ghi chú thêm về kiểm kê bàn ghế, thiết bị điện tử..."></textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn secondary btn-sm" onclick="closeAssignModal()">Hủy</button>
+        <button type="submit" class="btn primary btn-sm">Tạo phân công</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openAssignModal() {
+  document.getElementById('assignModal').classList.add('active');
+}
+function closeAssignModal() {
+  document.getElementById('assignModal').classList.remove('active');
+}
+window.onclick = function(event) {
+  if (event.target == document.getElementById('assignModal')) closeAssignModal();
+}
+</script>
+</body>
+</html>

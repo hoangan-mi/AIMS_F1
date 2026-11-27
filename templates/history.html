@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AIMS | Lịch sử</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar">
+  <div class="brand">
+    <span class="brand-mark">UTT</span>
+    <span class="brand-copy"><strong>AIMS</strong><small>ASSET INTELLIGENCE</small></span>
+  </div>
+  <a href="/">⌂ &nbsp;Tổng quan</a>
+  <a href="/assets">▣ &nbsp;Danh sách tài sản</a>
+  <a href="/scan">◉ &nbsp;Quét QR</a>
+  <a class="active" href="/history">◷ &nbsp;Lịch sử quét</a>
+  <a href="/abnormal">⚠ &nbsp;Tài sản bất thường</a>
+  {% if session.role in ['admin', 'manager'] %}
+  <a href="/asset/add">＋ &nbsp;Thêm tài sản</a>
+  <a href="/liquidated-assets">⊘ &nbsp;Tài sản thanh lý</a>
+  <a href="/password-requests">📋 &nbsp;Yêu cầu mật khẩu</a>
+  <a href="/admin/qr-management">🖨 &nbsp;Quản lý & In lại QR</a>
+  {% endif %}
+  {% if session.role == 'admin' %}
+  <a href="/admin/users">👥 &nbsp;Quản lý tài khoản</a>
+  <a href="/admin/reports">📊 &nbsp;Báo cáo tổng hợp</a>
+  <a href="/admin/assignments">📌 &nbsp;Phân công kiểm kê</a>
+  {% endif %}
+  <a href="/my-reports">🛠 &nbsp;Báo hỏng của tôi</a>
+  <a href="/track-report">🔍 &nbsp;Tra cứu báo hỏng</a>
+  <a href="/profile">👤 &nbsp;Thông tin tài khoản</a>
+  <a href="/change-password">🔑 &nbsp;Đổi mật khẩu</a>
+  <div class="logout"><a href="/logout">↪ &nbsp;Đăng xuất</a></div>
+</aside>
+
+<main class="content">
+  <p class="page-eyebrow">Theo dõi hoạt động</p>
+  <h1>Lịch sử kiểm kê</h1>
+  <p class="subtitle">Tổng hợp các lượt quét tài sản gần đây từ cơ sở dữ liệu SQLite.</p>
+
+  <section class="card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>STT</th>
+            <th>ID tài sản</th>
+            <th>Phòng</th>
+            <th>Loại</th>
+            <th>Thời gian</th>
+            <th>Người quét</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in history %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td><strong>{{ h.asset_id }}</strong></td>
+            <td>{{ h.room }}</td>
+            <td>{{ h.type }}</td>
+            <td>{{ h.time }}</td>
+            <td>{{ h.user }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" class="empty">Chưa có dữ liệu quét.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</div>
+</body>
+</html>

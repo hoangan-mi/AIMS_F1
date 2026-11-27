@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AIMS | Quản lý người dùng</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <style>
+    .badge-role-admin { background: #fee2e2; color: #dc2626; font-weight: 700; padding: 4px 9px; border-radius: 6px; font-size: 11px; }
+    .badge-role-manager { background: #fef3c7; color: #d97706; font-weight: 700; padding: 4px 9px; border-radius: 6px; font-size: 11px; }
+    .badge-role-user { background: #e0f2fe; color: #0284c7; font-weight: 700; padding: 4px 9px; border-radius: 6px; font-size: 11px; }
+    .badge-status-active { background: #dcfce7; color: #15803d; font-weight: 700; padding: 4px 9px; border-radius: 6px; font-size: 11px; }
+    .badge-status-locked { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; font-weight: 700; padding: 4px 9px; border-radius: 6px; font-size: 11px; }
+    
+    .action-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .filter-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .filter-bar input, .filter-bar select {
+      padding: 9px 12px;
+      font-size: 13px;
+    }
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 12px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+    .btn-edit { background: #f1f5f9; color: #1e293b; }
+    .btn-edit:hover { background: #e2e8f0; }
+    .btn-lock { background: #fff1f2; color: #e11d48; }
+    .btn-unlock { background: #ecfdf5; color: #059669; }
+    .btn-reset { background: #f8fafc; color: #64748b; border: 1px solid #cbd5e1; }
+
+    /* Modal Styling */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .modal-overlay.active {
+      display: flex;
+    }
+    .modal-box {
+      background: white;
+      border-radius: 16px;
+      width: 520px;
+      max-width: 100%;
+      padding: 26px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+      animation: rise 0.25s ease;
+    }
+    .modal-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .modal-hdr h3 { margin: 0; font-size: 18px; color: var(--navy); }
+    .close-modal { font-size: 22px; cursor: pointer; color: #94a3b8; }
+    .close-modal:hover { color: #1e293b; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .form-grid.full { grid-template-columns: 1fr; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group label { font-size: 12px; font-weight: 700; color: #475569; }
+    .form-group input, .form-group select { width: 100%; font-size: 13px; }
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar">
+  <div class="brand">
+    <span class="brand-mark">UTT</span>
+    <span class="brand-copy"><strong>AIMS</strong><small>ASSET INTELLIGENCE</small></span>
+  </div>
+  <a href="/">⌂ &nbsp;Tổng quan</a>
+  <a href="/assets">▣ &nbsp;Danh sách tài sản</a>
+  <a href="/scan">◉ &nbsp;Quét QR</a>
+  <a href="/history">◷ &nbsp;Lịch sử quét</a>
+  <a href="/abnormal">⚠ &nbsp;Tài sản bất thường</a>
+  <a href="/asset/add">＋ &nbsp;Thêm tài sản</a>
+  <a href="/liquidated-assets">⊘ &nbsp;Tài sản thanh lý</a>
+  <a href="/password-requests">📋 &nbsp;Yêu cầu mật khẩu</a>
+  <a class="active" href="/admin/users">👥 &nbsp;Quản lý tài khoản</a>
+  <a href="/admin/qr-management">🖨 &nbsp;Quản lý & Xuất QR</a>
+  <a href="/admin/reports">📊 &nbsp;Báo cáo tổng hợp</a>
+  <a href="/admin/assignments">📌 &nbsp;Phân công kiểm kê</a>
+  <a href="/my-reports">🛠 &nbsp;Báo hỏng của tôi</a>
+  <a href="/track-report">🔍 &nbsp;Tra cứu báo hỏng</a>
+  <a href="/profile">👤 &nbsp;Thông tin tài khoản</a>
+  <a href="/change-password">🔑 &nbsp;Đổi mật khẩu</a>
+  <div class="logout"><a href="/logout">↪ &nbsp;Đăng xuất</a></div>
+</aside>
+
+<main class="content">
+  <p class="page-eyebrow">Quản trị hệ thống</p>
+  <h1>Quản lý tài khoản người dùng</h1>
+  <p class="subtitle">Chỉnh sửa thông tin, khóa tài khoản và thiết lập quyền truy cập cho toàn bộ thành viên hệ thống.</p>
+
+  {% if success %}
+  <div class="notice notice-success" style="margin-bottom:18px;">✔ {{ success }}</div>
+  {% endif %}
+  {% if error %}
+  <div class="notice notice-danger" style="margin-bottom:18px;">⚠️ {{ error }}</div>
+  {% endif %}
+
+  <div class="action-row">
+    <form class="filter-bar" method="GET" action="/admin/users">
+      <input type="text" name="q" value="{{ query_q or '' }}" placeholder="🔍 Tìm tên, username, email..." style="width:230px;">
+      <select name="role" onchange="this.form.submit()">
+        <option value="">-- Tất cả vai trò --</option>
+        <option value="admin" {% if filter_role == 'admin' %}selected{% endif %}>Admin (Quản trị)</option>
+        <option value="manager" {% if filter_role == 'manager' %}selected{% endif %}>Manager (Quản lý)</option>
+        <option value="user" {% if filter_role == 'user' %}selected{% endif %}>User (Sinh viên/Cán bộ)</option>
+      </select>
+      <select name="status" onchange="this.form.submit()">
+        <option value="">-- Tất cả trạng thái --</option>
+        <option value="active" {% if filter_status == 'active' %}selected{% endif %}>Đang hoạt động</option>
+        <option value="locked" {% if filter_status == 'locked' %}selected{% endif %}>Đã khóa</option>
+      </select>
+      <button type="submit" class="btn secondary btn-sm">Lọc</button>
+      {% if query_q or filter_role or filter_status %}
+      <a href="/admin/users" class="btn secondary btn-sm">Xóa lọc</a>
+      {% endif %}
+    </form>
+
+    <button type="button" class="btn primary btn-sm" onclick="openAddModal()">＋ Thêm tài khoản mới</button>
+  </div>
+
+  <section class="card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>STT</th>
+            <th>Tên đăng nhập (Mã)</th>
+            <th>Họ và tên</th>
+            <th>Email</th>
+            <th>Khoa / Lớp</th>
+            <th>Quyền truy cập</th>
+            <th>Trạng thái</th>
+            <th style="text-align:right;">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td><strong>{{ u.username }}</strong></td>
+            <td>{{ u.full_name }}</td>
+            <td>{{ u.email }}</td>
+            <td>
+              <div>{{ u.department or 'Công trình' }}</div>
+              {% if u.classroom %}<small style="color:#64748b;">Lớp: {{ u.classroom }}</small>{% endif %}
+            </td>
+            <td>
+              {% if u.role == 'admin' %}
+                <span class="badge-role-admin">🛡 Admin</span>
+              {% elif u.role == 'manager' %}
+                <span class="badge-role-manager">⚙ Manager</span>
+              {% else %}
+                <span class="badge-role-user">👤 User</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if u.is_locked == 1 %}
+                <span class="badge-status-locked">🔒 Đã khóa</span>
+              {% else %}
+                <span class="badge-status-active">✔ Hoạt động</span>
+              {% endif %}
+            </td>
+            <td style="text-align:right; white-space:nowrap;">
+              <button type="button" class="btn btn-sm btn-edit" onclick='openEditModal({{ u|tojson|safe }})'>✏ Sửa</button>
+
+              {% if u.username != session.username %}
+                <form action="/admin/users/{{ u.username }}/toggle-lock" method="POST" style="display:inline;" onsubmit="return confirm('Xác nhận thay đổi trạng thái khóa/mở khóa tài khoản này?');">
+                  {% if u.is_locked == 1 %}
+                    <button type="submit" class="btn btn-sm btn-unlock">🔓 Mở khóa</button>
+                  {% else %}
+                    <button type="submit" class="btn btn-sm btn-lock">🔒 Khóa</button>
+                  {% endif %}
+                </form>
+
+                <form action="/admin/users/{{ u.username }}/reset-password" method="POST" style="display:inline;" onsubmit="return confirm('Đặt lại mật khẩu cho tài khoản này về mặc định?');">
+                  <button type="submit" class="btn btn-sm btn-reset" title="Đặt lại mật khẩu mặc định">🔑 Reset</button>
+                </form>
+              {% else %}
+                <small style="color:#94a3b8;font-weight:600;">(Đang đăng nhập)</small>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" class="empty">Không tìm thấy tài khoản nào phù hợp.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</div>
+
+<!-- MODAL THÊM TÀI KHOẢN -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <h3>＋ Thêm tài khoản người dùng</h3>
+      <span class="close-modal" onclick="closeAddModal()">&times;</span>
+    </div>
+    <form action="/admin/users/add" method="POST">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Tên đăng nhập (Username / Mã SV) *</label>
+          <input type="text" name="username" required placeholder="ví dụ: 74DCTG22099 hoặc gv_nam">
+        </div>
+        <div class="form-group">
+          <label>Mật khẩu khởi tạo</label>
+          <input type="text" name="password" placeholder="Để trống = Mặc định trùng username">
+        </div>
+      </div>
+
+      <div class="form-grid full" style="margin-top:10px;">
+        <div class="form-group">
+          <label>Họ và tên *</label>
+          <input type="text" name="full_name" required placeholder="ví dụ: Nguyễn Văn An">
+        </div>
+      </div>
+
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="form-group">
+          <label>Email *</label>
+          <input type="email" name="email" required placeholder="ví dụ: an@st.utt.edu.vn">
+        </div>
+        <div class="form-group">
+          <label>Phân quyền (Role) *</label>
+          <select name="role" required>
+            <option value="user" selected>User (Sinh viên / Giảng viên)</option>
+            <option value="manager">Manager (Quản lý kiểm kê)</option>
+            <option value="admin">Admin (Quản trị viên tối cao)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="form-group">
+          <label>Khoa / Đơn vị</label>
+          <input type="text" name="department" value="Công trình">
+        </div>
+        <div class="form-group">
+          <label>Lớp học</label>
+          <input type="text" name="classroom" placeholder="ví dụ: 74DCTG22">
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn secondary btn-sm" onclick="closeAddModal()">Hủy</button>
+        <button type="submit" class="btn primary btn-sm">Tạo tài khoản</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL SỬA TÀI KHOẢN -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <h3>✏ Chỉnh sửa thông tin & Phân quyền</h3>
+      <span class="close-modal" onclick="closeEditModal()">&times;</span>
+    </div>
+    <form id="editUserForm" method="POST">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Tên đăng nhập (Cố định)</label>
+          <input type="text" id="edit_username_display" disabled style="background:#f1f5f9;">
+        </div>
+        <div class="form-group">
+          <label>Thiết lập Quyền truy cập (Role) *</label>
+          <select name="role" id="edit_role" required>
+            <option value="user">User (Sinh viên / Giảng viên)</option>
+            <option value="manager">Manager (Quản lý kiểm kê)</option>
+            <option value="admin">Admin (Quản trị viên)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid full" style="margin-top:10px;">
+        <div class="form-group">
+          <label>Họ và tên *</label>
+          <input type="text" name="full_name" id="edit_full_name" required>
+        </div>
+      </div>
+
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="form-group">
+          <label>Email *</label>
+          <input type="email" name="email" id="edit_email" required>
+        </div>
+        <div class="form-group">
+          <label>Trạng thái tài khoản</label>
+          <select name="is_locked" id="edit_is_locked">
+            <option value="0">✔ Hoạt động bình thường</option>
+            <option value="1">🔒 Khóa tài khoản</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="form-group">
+          <label>Khoa / Phòng ban</label>
+          <input type="text" name="department" id="edit_department">
+        </div>
+        <div class="form-group">
+          <label>Lớp học</label>
+          <input type="text" name="classroom" id="edit_classroom">
+        </div>
+      </div>
+
+      <div class="form-grid full" style="margin-top:10px;">
+        <div class="form-group">
+          <label>Đổi mật khẩu mới (Để trống nếu giữ nguyên)</label>
+          <input type="password" name="new_password" placeholder="Nhập mật khẩu mới nếu muốn đổi">
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn secondary btn-sm" onclick="closeEditModal()">Hủy</button>
+        <button type="submit" class="btn primary btn-sm">Lưu thay đổi</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openAddModal() {
+  document.getElementById('addModal').classList.add('active');
+}
+function closeAddModal() {
+  document.getElementById('addModal').classList.remove('active');
+}
+function openEditModal(user) {
+  document.getElementById('editUserForm').action = '/admin/users/' + encodeURIComponent(user.username) + '/edit';
+  document.getElementById('edit_username_display').value = user.username;
+  document.getElementById('edit_full_name').value = user.full_name || '';
+  document.getElementById('edit_email').value = user.email || '';
+  document.getElementById('edit_role').value = user.role || 'user';
+  document.getElementById('edit_is_locked').value = (user.is_locked == 1) ? '1' : '0';
+  document.getElementById('edit_department').value = user.department || 'Công trình';
+  document.getElementById('edit_classroom').value = user.classroom || '';
+  document.getElementById('editModal').classList.add('active');
+}
+function closeEditModal() {
+  document.getElementById('editModal').classList.remove('active');
+}
+window.onclick = function(event) {
+  if (event.target == document.getElementById('addModal')) closeAddModal();
+  if (event.target == document.getElementById('editModal')) closeEditModal();
+}
+</script>
+</body>
+</html>

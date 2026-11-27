@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AIMS | Quản lý & Xuất mã QR Code</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <style>
+    .qr-thumb {
+      width: 48px;
+      height: 48px;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+      background: white;
+      padding: 2px;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    .qr-thumb:hover {
+      transform: scale(1.6);
+      z-index: 10;
+      box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+    }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .filter-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .filter-group select, .filter-group input {
+      padding: 9px 12px;
+      font-size: 13px;
+    }
+    .btn-sm {
+      padding: 7px 13px;
+      font-size: 13px;
+      border-radius: 8px;
+      font-weight: 700;
+    }
+    .batch-bar {
+      background: #eff6ff;
+      border: 1.5px solid #bfdbfe;
+      border-radius: 12px;
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .batch-info {
+      font-size: 13px;
+      color: #1e40af;
+      font-weight: 600;
+    }
+    .batch-actions {
+      display: flex;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar">
+  <div class="brand">
+    <span class="brand-mark">UTT</span>
+    <span class="brand-copy"><strong>AIMS</strong><small>ASSET INTELLIGENCE</small></span>
+  </div>
+  <a href="/">⌂ &nbsp;Tổng quan</a>
+  <a href="/assets">▣ &nbsp;Danh sách tài sản</a>
+  <a href="/scan">◉ &nbsp;Quét QR</a>
+  <a href="/history">◷ &nbsp;Lịch sử quét</a>
+  <a href="/abnormal">⚠ &nbsp;Tài sản bất thường</a>
+  <a href="/asset/add">＋ &nbsp;Thêm tài sản</a>
+  <a href="/liquidated-assets">⊘ &nbsp;Tài sản thanh lý</a>
+  <a href="/password-requests">📋 &nbsp;Yêu cầu mật khẩu</a>
+  <a href="/admin/users">👥 &nbsp;Quản lý tài khoản</a>
+  <a class="active" href="/admin/qr-management">🖨 &nbsp;Quản lý & Xuất QR</a>
+  <a href="/admin/reports">📊 &nbsp;Báo cáo tổng hợp</a>
+  <a href="/admin/assignments">📌 &nbsp;Phân công kiểm kê</a>
+  <a href="/my-reports">🛠 &nbsp;Báo hỏng của tôi</a>
+  <a href="/track-report">🔍 &nbsp;Tra cứu báo hỏng</a>
+  <a href="/profile">👤 &nbsp;Thông tin tài khoản</a>
+  <a href="/change-password">🔑 &nbsp;Đổi mật khẩu</a>
+  <div class="logout"><a href="/logout">↪ &nbsp;Đăng xuất</a></div>
+</aside>
+
+<main class="content">
+  <p class="page-eyebrow">Cấp lại tem nhãn định danh từ Sheet</p>
+  <h1>Quản lý & In lại mã QR tài sản</h1>
+  <p class="subtitle">Dữ liệu định danh tài sản được quản lý từ Sheet hệ thống. Khi tem mã QR dán trên thiết bị bị mất, rách hoặc mờ, Quản trị viên có thể tra cứu và in lại tem nhãn ngay lập tức.</p>
+
+  <!-- THANH BỘ LỌC TÀI SẢN -->
+  <div class="toolbar">
+    <form class="filter-group" method="GET" action="/admin/qr-management">
+      <input type="text" name="q" value="{{ query_q or '' }}" placeholder="🔍 Tìm mã tài sản, tên thiết bị..." style="width:230px;">
+      
+      <select name="building" onchange="this.form.submit()">
+        <option value="">-- Tất cả Tòa --</option>
+        <option value="A1" {% if sel_bld == 'A1' %}selected{% endif %}>Tòa A1</option>
+        <option value="A2" {% if sel_bld == 'A2' %}selected{% endif %}>Tòa A2</option>
+      </select>
+
+      <select name="floor" onchange="this.form.submit()">
+        <option value="">-- Tất cả Tầng --</option>
+        {% for f in ['1', '2', '3', '4'] %}
+        <option value="{{ f }}" {% if sel_flr == f %}selected{% endif %}>Tầng {{ f }}</option>
+        {% endfor %}
+      </select>
+
+      <select name="room" onchange="this.form.submit()">
+        <option value="">-- Tất cả Phòng --</option>
+        {% for rm in rooms %}
+        <option value="{{ rm }}" {% if sel_room == rm %}selected{% endif %}>Phòng {{ rm }}</option>
+        {% endfor %}
+      </select>
+
+      <button type="submit" class="btn secondary btn-sm">Lọc</button>
+      {% if query_q or sel_bld or sel_flr or sel_room %}
+      <a href="/admin/qr-management" class="btn secondary btn-sm">Xóa lọc</a>
+      {% endif %}
+    </form>
+
+    <div style="display:flex;gap:8px;">
+      <a href="/admin/qr/export-excel" class="btn secondary btn-sm" title="Xuất dữ liệu Excel">📥 Xuất file Excel</a>
+      {% if sel_room %}
+      <a href="/admin/qr/print?room={{ sel_room }}&building={{ sel_bld }}" target="_blank" class="btn primary btn-sm">🖨 In lại tem cả Phòng {{ sel_room }}</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- THANH HÀNH ĐỘNG HÀNG LOẠT -->
+  <div class="batch-bar" id="batchBar">
+    <div class="batch-info">
+      <span>Đang chọn: </span>
+      <strong id="selectedCount" style="font-size:15px;color:#1d4ed8;">0</strong> / {{ assets|length }} tài sản
+    </div>
+    <div class="batch-actions">
+      <button type="button" class="btn secondary btn-sm" onclick="selectAll(true)">Chọn tất cả (trang này)</button>
+      <button type="button" class="btn secondary btn-sm" onclick="selectAll(false)">Bỏ chọn</button>
+      <button type="button" class="btn primary btn-sm" onclick="printSelected()">🖨 In lại tem nhãn đã chọn</button>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:35px;"><input type="checkbox" id="checkAllBox" onchange="toggleCheckAll(this)"></th>
+            <th style="width:65px;">Mã QR</th>
+            <th>Mã tài sản (ID)</th>
+            <th>Loại / Tên tài sản</th>
+            <th>Vị trí</th>
+            <th>Năm / ATS</th>
+            <th>Trạng thái</th>
+            <th style="text-align:right;">Thao tác in & tải</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for aid, a in assets.items() %}
+          <tr>
+            <td>
+              <input type="checkbox" class="asset-checkbox" value="{{ a.ID_assets }}" onchange="updateSelectedCount()">
+            </td>
+            <td>
+              <a href="/api/qr/{{ a.ID_assets }}" target="_blank" title="Xem mã QR lớn">
+                <img class="qr-thumb" src="/api/qr/{{ a.ID_assets }}" alt="QR {{ a.ID_assets }}" loading="lazy">
+              </a>
+            </td>
+            <td>
+              <strong style="color:var(--navy);font-family:monospace;font-size:13px;">{{ a.ID_assets }}</strong>
+            </td>
+            <td>
+              <strong>{{ a.Type_asset }}</strong>
+              {% if a.Description %}<div style="color:#64748b;font-size:11px;">{{ a.Description }}</div>{% endif %}
+            </td>
+            <td>
+              <span style="font-weight:600;">Tòa {{ a.Auditorium or '—' }} • Tầng {{ a.Floor or '—' }} • P.{{ a.Room or '—' }}</span>
+            </td>
+            <td>
+              <div>{{ a.Year or '2024' }}</div>
+              <small style="color:{% if a.ATS_value < 70 %}#dc2626{% elif a.ATS_value < 85 %}#d97706{% else %}#15803d{% endif %};font-weight:700;">
+                ATS: {{ a.ATS_value }}%
+              </small>
+            </td>
+            <td>
+              {% if a.Status == 'Đang hoạt động' %}
+                <span class="badge-status-active" style="background:#dcfce7;color:#15803d;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;">Hoạt động</span>
+              {% else %}
+                <span style="background:#fee2e2;color:#dc2626;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;">{{ a.Status }}</span>
+              {% endif %}
+            </td>
+            <td style="text-align:right;white-space:nowrap;">
+              <a href="/admin/qr/print?ids={{ a.ID_assets }}" target="_blank" class="btn secondary btn-sm" style="padding:5px 9px;font-size:12px;">🖨 In tem</a>
+              <a href="/api/qr/{{ a.ID_assets }}" download="QR_{{ a.ID_assets }}.png" class="btn secondary btn-sm" style="padding:5px 9px;font-size:12px;" title="Tải ảnh PNG">📥 Tải QR</a>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" class="empty">Không có tài sản nào phù hợp với bộ lọc.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+function updateSelectedCount() {
+  const checkboxes = document.querySelectorAll('.asset-checkbox');
+  let count = 0;
+  checkboxes.forEach(cb => { if (cb.checked) count++; });
+  document.getElementById('selectedCount').innerText = count;
+  const checkAll = document.getElementById('checkAllBox');
+  checkAll.checked = (count === checkboxes.length && count > 0);
+}
+
+function toggleCheckAll(source) {
+  const checkboxes = document.querySelectorAll('.asset-checkbox');
+  checkboxes.forEach(cb => { cb.checked = source.checked; });
+  updateSelectedCount();
+}
+
+function selectAll(val) {
+  const checkboxes = document.querySelectorAll('.asset-checkbox');
+  checkboxes.forEach(cb => { cb.checked = val; });
+  const checkAll = document.getElementById('checkAllBox');
+  if (checkAll) checkAll.checked = val;
+  updateSelectedCount();
+}
+
+function printSelected() {
+  const checked = Array.from(document.querySelectorAll('.asset-checkbox:checked')).map(cb => cb.value);
+  if (checked.length === 0) {
+    alert('Vui lòng tích chọn ít nhất 1 tài sản để in tem nhãn QR.');
+    return;
+  }
+  const url = '/admin/qr/print?ids=' + encodeURIComponent(checked.join(','));
+  window.open(url, '_blank');
+}
+</script>
+</body>
+</html>
