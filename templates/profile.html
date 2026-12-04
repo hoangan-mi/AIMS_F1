@@ -117,7 +117,7 @@
   <section class="card profile-card">
     <div class="profile-header">
       <div class="profile-avatar">
-        {{ (user.full_name or session.username)[:1] | upper }}
+        {{ ((user.full_name or session.username or '?') | trim).split()[-1][:1] | upper }}
       </div>
       <div class="profile-title">
         <h2>{{ user.full_name or session.username }}</h2>
