@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>In tem nhãn mã QR tài sản - AIMS UTT</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v=20261204) }}">
   <style>
     /* Styling dành cho màn hình xem trước */
     body {
@@ -33,47 +33,71 @@
       min-height: 297mm;
       background: white;
       margin: 20px auto;
-      padding: 12mm 10mm;
+      padding: 10mm;
       box-shadow: 0 10px 30px rgba(0,0,0,0.15);
       box-sizing: border-box;
     }
     .labels-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 8mm 6mm;
+      gap: 5mm 6mm;
     }
     
     /* Thiết kế từng con tem nhãn tài sản */
     .label-card {
       border: 1.5px solid #1e293b;
       border-radius: 8px;
-      padding: 8px 10px;
+      padding: 6px 10px;
       display: flex;
       gap: 10px;
       align-items: center;
       background: #ffffff;
       box-sizing: border-box;
-      height: 38mm;
+      height: 34mm;
       position: relative;
+      break-inside: avoid;
       page-break-inside: avoid;
     }
     .label-qr {
-      flex: 0 0 28mm;
-      height: 28mm;
+      flex: 0 0 27mm;
+      height: 27mm;
       display: flex;
       align-items: center;
       justify-content: center;
+      position: relative;
     }
     .label-qr img {
       width: 100%;
       height: 100%;
       object-fit: contain;
     }
+    .qr-center-logo {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 6.8mm;
+      height: 6.8mm;
+      background: #ffffff;
+      border-radius: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px;
+      box-sizing: border-box;
+      pointer-events: none;
+    }
+    .qr-center-logo svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
     .label-body {
       flex: 1;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      justify-content: center;
+      gap: 6px;
       height: 100%;
       overflow: hidden;
     }
@@ -130,10 +154,16 @@
       }
       .page-sheet {
         margin: 0;
-        padding: 8mm 6mm;
+        padding: 0;
         box-shadow: none;
         width: 100%;
         min-height: auto;
+        page-break-after: always;
+        break-after: page;
+      }
+      .page-sheet:last-child {
+        page-break-after: auto;
+        break-after: auto;
       }
       .label-card {
         border-color: #000;
@@ -142,44 +172,138 @@
       }
       @page {
         size: A4 portrait;
-        margin: 6mm 4mm;
+        margin: 10mm;
       }
     }
+    .print-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .print-select {
+      padding: 7px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #0f172a;
+      background: #f8fafc;
+      cursor: pointer;
+    }
   </style>
+  <style id="dynamic-page-style"></style>
 </head>
 <body>
 
 <div class="print-control-bar">
   <div class="print-info">
     <span>Số lượng tem in: <strong>{{ assets|length }}</strong> tem nhãn tài sản</span>
-    <span style="margin-left:14px;color:#64748b;font-size:13px;">Khổ giấy chuẩn: A4 (Grid 2 cột x 7 dòng = 14 tem/trang)</span>
+    <span id="formatSummary" style="margin-left:14px;color:#64748b;font-size:13px;">Khổ giấy: A4 Dọc (2 cột x 7 dòng = 14 tem/trang)</span>
   </div>
-  <div style="display:flex;gap:10px;">
+  <div class="print-controls">
+    <select id="paperSize" class="print-select" aria-label="Chọn khổ giấy" onchange="applyPrintFormat()">
+      <option value="A4" selected>Khổ giấy: A4 (21 × 29,7 cm)</option>
+      <option value="A5">Khổ giấy: A5 (14,8 × 21 cm)</option>
+      <option value="Letter">Khổ giấy: Letter (21,6 × 27,9 cm)</option>
+    </select>
+    <select id="paperOrientation" class="print-select" aria-label="Chọn hướng giấy" onchange="applyPrintFormat()">
+      <option value="portrait" selected>Khổ dọc (Portrait)</option>
+      <option value="landscape">Khổ ngang (Landscape)</option>
+    </select>
     <button type="button" class="btn secondary" onclick="window.close()">Đóng</button>
     <button type="button" class="btn primary" onclick="window.print()">🖨 In tem nhãn ngay (Print)</button>
   </div>
 </div>
 
-<div class="page-sheet">
-  <div class="labels-grid">
-    {% for a in assets %}
-    <div class="label-card">
-      <div class="label-qr">
-        <img src="/api/qr/{{ a.ID_assets }}" alt="QR {{ a.ID_assets }}">
-      </div>
-      <div class="label-body">
-        <div class="label-header">ĐH CÔNG NGHỆ GTVT • KHOA CÔNG TRÌNH</div>
-        <div class="label-id">{{ a.ID_assets }}</div>
-        <div class="label-name">{{ a.Type_asset }}</div>
-        <div class="label-meta">
-          <span><b>Vị trí:</b> Tòa {{ a.Auditorium or '—' }} • P.{{ a.Room or '—' }}</span>
-          <span><b>Năm:</b> {{ a.Year or '2024' }}</span>
+<div id="pagesContainer">
+  <div class="page-sheet">
+    <div class="labels-grid">
+      {% for a in assets %}
+      <div class="label-card">
+        <div class="label-qr">
+          <img src="/api/qr/{{ a.ID_assets }}" alt="QR {{ a.ID_assets }}">
+          <div class="qr-center-logo" aria-hidden="true">
+            <svg viewBox="0 0 100 84" xmlns="http://www.w3.org/2000/svg">
+              <!-- Khối cánh trên logo UTT -->
+              <path d="M24 10 H35 V15 C41 18, 46 19, 50 19 C54 19, 59 18, 65 15 V10 H76 V18 L73 21 L70 18 C63 22, 56 23, 50 24 C44 23, 37 22, 30 18 L27 21 L24 18 Z" fill="#F58220"/>
+              <!-- Nhịp cầu & hai trụ dưới logo UTT -->
+              <path d="M3 44 C19 34, 36 25, 49 26 L50 27 L51 26 C64 25, 81 34, 97 44 H84 L76 38 V44 H66 V32 C60 29, 55 29, 50 29 C45 29, 40 29, 34 32 V44 H24 V38 L16 44 Z" fill="#F58220"/>
+              <!-- Hai thanh ngang và chữ viết tắt UTT -->
+              <rect x="24" y="49" width="52" height="2.4" fill="#F58220"/>
+              <text x="50" y="70" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="21" fill="#F58220" letter-spacing="2">UTT</text>
+              <rect x="24" y="75" width="52" height="2.4" fill="#F58220"/>
+            </svg>
+          </div>
+        </div>
+        <div class="label-body">
+          <div class="label-header">ĐH CÔNG NGHỆ GTVT</div>
+          <div class="label-id">{{ a.ID_assets }}</div>
         </div>
       </div>
+      {% endfor %}
     </div>
-    {% endfor %}
   </div>
 </div>
 
+<script>
+  const PRINT_FORMATS = {
+    'A4_portrait':      { w: '210mm',   h: '297mm',   cols: 2, rows: 7, gap: '5mm 6mm', label: 'A4 Dọc (21 × 29,7 cm)' },
+    'A4_landscape':     { w: '297mm',   h: '210mm',   cols: 3, rows: 4, gap: '6mm 6mm', label: 'A4 Ngang (29,7 × 21 cm)' },
+    'A5_portrait':      { w: '148mm',   h: '210mm',   cols: 1, rows: 4, gap: '6mm 0',   label: 'A5 Dọc (14,8 × 21 cm)' },
+    'A5_landscape':     { w: '210mm',   h: '148mm',   cols: 2, rows: 3, gap: '5mm 6mm', label: 'A5 Ngang (21 × 14,8 cm)' },
+    'Letter_portrait':  { w: '215.9mm', h: '279.4mm', cols: 2, rows: 6, gap: '5mm 6mm', label: 'Letter Dọc (21,6 × 27,9 cm)' },
+    'Letter_landscape': { w: '279.4mm', h: '215.9mm', cols: 3, rows: 4, gap: '6mm 6mm', label: 'Letter Ngang (27,9 × 21,6 cm)' }
+  };
+
+  let ALL_CARDS = null;
+
+  function applyPrintFormat() {
+    if (!ALL_CARDS) {
+      ALL_CARDS = Array.from(document.querySelectorAll('.label-card'));
+    }
+
+    const size = document.getElementById('paperSize').value;
+    const orient = document.getElementById('paperOrientation').value;
+    const cfg = PRINT_FORMATS[size + '_' + orient] || PRINT_FORMATS['A4_portrait'];
+    const perPage = cfg.cols * cfg.rows;
+
+    const container = document.getElementById('pagesContainer');
+    container.innerHTML = '';
+
+    const totalPages = Math.max(1, Math.ceil(ALL_CARDS.length / perPage));
+    for (let p = 0; p < totalPages; p++) {
+      const sheet = document.createElement('div');
+      sheet.className = 'page-sheet';
+      sheet.style.width = cfg.w;
+      sheet.style.minHeight = cfg.h;
+
+      const grid = document.createElement('div');
+      grid.className = 'labels-grid';
+      grid.style.gridTemplateColumns = `repeat(${cfg.cols}, 1fr)`;
+      grid.style.gap = cfg.gap;
+
+      const slice = ALL_CARDS.slice(p * perPage, (p + 1) * perPage);
+      slice.forEach(card => grid.appendChild(card));
+
+      sheet.appendChild(grid);
+      container.appendChild(sheet);
+    }
+
+    const summary = document.getElementById('formatSummary');
+    summary.textContent = `Khổ giấy: ${cfg.label} • ${cfg.cols} cột × ${cfg.rows} dòng (${perPage} tem/trang • ${totalPages} trang, lề 1 cm)`;
+
+    const dynStyle = document.getElementById('dynamic-page-style');
+    dynStyle.textContent = `
+      @media print {
+        @page { size: ${size} ${orient}; margin: 10mm; }
+        .page-sheet { width: 100% !important; min-height: auto !important; padding: 0 !important; }
+        .labels-grid { grid-template-columns: repeat(${cfg.cols}, 1fr) !important; gap: ${cfg.gap} !important; }
+      }
+    `;
+  }
+
+  document.addEventListener('DOMContentLoaded', applyPrintFormat);
+</script>
 </body>
 </html>
