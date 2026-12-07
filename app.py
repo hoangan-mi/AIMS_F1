@@ -986,34 +986,173 @@ def admin_reports_export_excel():
     assets = load_assets(include_deleted=False)
     with get_db() as conn:
         liquidated = conn.execute("SELECT * FROM assets WHERE is_deleted = 1").fetchall()
-        scan_logs = conn.execute("SELECT * FROM scan_history ORDER BY id DESC LIMIT 500").fetchall()
+        total_scans = conn.execute("SELECT COUNT(*) FROM scan_history").fetchone()[0]
         alerts = conn.execute("SELECT * FROM alerts ORDER BY id DESC").fetchall()
 
     wb = openpyxl.Workbook()
+    export_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
+    # Bộ style dùng chung
+    thin_side = Side(style="thin", color="CBD5E1")
+    border_all = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
+    title_fill = PatternFill(start_color="1E3A8A", end_color="1E3A8A", fill_type="solid")
+    sub_fill = PatternFill(start_color="EFF6FF", end_color="EFF6FF", fill_type="solid")
+    meta_fill = PatternFill(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid")
+    hdr_fill = PatternFill(start_color="1E40AF", end_color="1E40AF", fill_type="solid")
+    zebra_fill = PatternFill(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid")
+    good_fill = PatternFill(start_color="DCFCE7", end_color="DCFCE7", fill_type="solid")
+    warn_fill = PatternFill(start_color="FEF3C7", end_color="FEF3C7", fill_type="solid")
+    bad_fill = PatternFill(start_color="FEE2E2", end_color="FEE2E2", fill_type="solid")
+
+    title_font = Font(name="Calibri", size=14, bold=True, color="FFFFFF")
+    sub_font = Font(name="Calibri", size=10.5, italic=True, color="1E3A8A")
+    meta_font = Font(name="Calibri", size=10, color="475569")
+    hdr_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    body_font = Font(name="Calibri", size=10.5, color="0F172A")
+    bold_font = Font(name="Calibri", size=10.5, bold=True, color="0F172A")
+    good_font = Font(name="Calibri", size=10.5, bold=True, color="166534")
+    warn_font = Font(name="Calibri", size=10.5, bold=True, color="92400E")
+    bad_font = Font(name="Calibri", size=10.5, bold=True, color="991B1B")
+
+    def style_banner(ws, max_col, title_text, subtitle_text):
+        last_col = openpyxl.utils.get_column_letter(max_col)
+        ws.merge_cells(f"A1:{last_col}1")
+        ws["A1"] = title_text
+        ws["A1"].font = title_font
+        ws["A1"].fill = title_fill
+        ws["A1"].alignment = Alignment(horizontal="center", vertical="center")
+        ws.row_dimensions[1].height = 32
+
+        ws.merge_cells(f"A2:{last_col}2")
+        ws["A2"] = subtitle_text
+        ws["A2"].font = sub_font
+        ws["A2"].fill = sub_fill
+        ws["A2"].alignment = Alignment(horizontal="center", vertical="center")
+        ws.row_dimensions[2].height = 22
+
+    # ==========================================
     # Sheet 1: Tổng quan & Chỉ số ATS
+    # ==========================================
     ws1 = wb.active
     ws1.title = "Tổng quan & ATS"
-    ws1.append(["BÁO CÁO TỔNG HỢP HỆ THỐNG QUẢN LÝ TÀI SẢN AIMS - KHOA CÔNG TRÌNH"])
-    ws1.append([f"Thời gian xuất báo cáo: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"])
-    ws1.append([])
-    ws1.append(["CHỈ SỐ", "GIÁ TRỊ"])
-    
+    ws1.views.sheetView[0].showGridLines = True
+    style_banner(
+        ws1,
+        3,
+        "BÁO CÁO TỔNG HỢP HỆ THỐNG QUẢN LÝ TÀI SẢN AIMS",
+        "Đơn vị: Trường Đại học Công nghệ GTVT (UTT) — Khoa Công trình",
+    )
+    ws1.merge_cells("A3:C3")
+    ws1["A3"] = f"Thời gian xuất báo cáo: {export_ts}"
+    ws1["A3"].font = meta_font
+    ws1["A3"].fill = meta_fill
+    ws1["A3"].alignment = Alignment(horizontal="center", vertical="center")
+    ws1.row_dimensions[3].height = 20
+    ws1.row_dimensions[4].height = 10
+
+    ws1.append(["STT", "CHỈ SỐ THỐNG KÊ", "GIÁ TRỊ"])
+    ws1.row_dimensions[5].height = 26
+    for cell in ws1[5]:
+        cell.fill = hdr_fill
+        cell.font = hdr_font
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+        cell.border = border_all
+
     ats_scores = [a["ATS_value"] for a in assets.values()]
     avg_ats = (sum(ats_scores) / len(ats_scores)) if ats_scores else 100.0
-    
-    ws1.append(["Tổng số lượng tài sản hoạt động", len(assets)])
-    ws1.append(["Số lượng tài sản đã thanh lý", len(liquidated)])
-    ws1.append(["Chỉ số ATS trung bình toàn trường", round(avg_ats, 2)])
-    ws1.append(["Tài sản chất lượng Tốt (ATS >= 85)", sum(1 for s in ats_scores if s >= 85)])
-    ws1.append(["Tài sản chất lượng Khá (70 <= ATS < 85)", sum(1 for s in ats_scores if 70 <= s < 85)])
-    ws1.append(["Tài sản cần bảo trì (ATS < 70)", sum(1 for s in ats_scores if s < 70)])
-    ws1.append(["Tổng số lượt quét kiểm kê", len(scan_logs)])
+    kpi_rows = [
+        (1, "Tổng số lượng tài sản hoạt động", len(assets), "#,##0"),
+        (2, "Số lượng tài sản đã thanh lý", len(liquidated), "#,##0"),
+        (3, "Chỉ số ATS trung bình toàn trường", round(avg_ats, 2), "0.00"),
+        (4, "Tài sản chất lượng Tốt (ATS >= 85)", sum(1 for s in ats_scores if s >= 85), "#,##0"),
+        (5, "Tài sản chất lượng Khá (70 <= ATS < 85)", sum(1 for s in ats_scores if 70 <= s < 85), "#,##0"),
+        (6, "Tài sản cần bảo trì (ATS < 70)", sum(1 for s in ats_scores if s < 70), "#,##0"),
+        (7, "Tổng số lượt quét kiểm kê", total_scans, "#,##0"),
+    ]
+    for stt, label, val, num_fmt in kpi_rows:
+        ws1.append([stt, label, val])
+        r_idx = ws1.max_row
+        ws1.row_dimensions[r_idx].height = 24
+        for c_idx, cell in enumerate(ws1[r_idx], 1):
+            cell.border = border_all
+            cell.font = bold_font if c_idx == 3 else body_font
+            if r_idx % 2 == 1:
+                cell.fill = zebra_fill
+            if c_idx == 1:
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+            elif c_idx == 2:
+                cell.alignment = Alignment(horizontal="left", vertical="center")
+            else:
+                cell.alignment = Alignment(horizontal="right", vertical="center")
+                cell.number_format = num_fmt
 
+    # Bảng phụ thống kê theo Tòa nhà trên Sheet 1
+    ws1.append([])
+    bld_title_row = ws1.max_row + 1
+    ws1.merge_cells(f"A{bld_title_row}:C{bld_title_row}")
+    ws1[f"A{bld_title_row}"] = "THỐNG KÊ TÀI SẢN THEO TÒA NHÀ"
+    ws1[f"A{bld_title_row}"].font = hdr_font
+    ws1[f"A{bld_title_row}"].fill = title_fill
+    ws1[f"A{bld_title_row}"].alignment = Alignment(horizontal="center", vertical="center")
+    ws1.row_dimensions[bld_title_row].height = 26
+
+    ws1.append(["Tòa", "Số lượng tài sản", "ATS trung bình (%)"])
+    bld_hdr_row = ws1.max_row
+    ws1.row_dimensions[bld_hdr_row].height = 24
+    for cell in ws1[bld_hdr_row]:
+        cell.fill = hdr_fill
+        cell.font = hdr_font
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+        cell.border = border_all
+
+    bld_map = {}
+    for a in assets.values():
+        b = (a.get("Auditorium") or "Khác").strip() or "Khác"
+        bld_map.setdefault(b, []).append(a.get("ATS_value", 100))
+
+    for b_name in sorted(bld_map.keys()):
+        scores = bld_map[b_name]
+        ws1.append([b_name, len(scores), round(sum(scores) / len(scores), 2)])
+        r_idx = ws1.max_row
+        ws1.row_dimensions[r_idx].height = 22
+        for c_idx, cell in enumerate(ws1[r_idx], 1):
+            cell.border = border_all
+            cell.font = body_font
+            if r_idx % 2 == 1:
+                cell.fill = zebra_fill
+            if c_idx == 1:
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+            elif c_idx == 2:
+                cell.alignment = Alignment(horizontal="right", vertical="center")
+                cell.number_format = "#,##0"
+            else:
+                cell.alignment = Alignment(horizontal="right", vertical="center")
+                cell.number_format = "0.00"
+
+    ws1.column_dimensions["A"].width = 10
+    ws1.column_dimensions["B"].width = 44
+    ws1.column_dimensions["C"].width = 22
+
+    # ==========================================
     # Sheet 2: Danh mục tài sản & ATS
+    # ==========================================
     ws2 = wb.create_sheet(title="Danh mục tài sản & ATS")
+    style_banner(
+        ws2,
+        10,
+        "DANH MỤC TÀI SẢN & CHỈ SỐ SỨC KHỎE TÀI SẢN (ATS)",
+        f"Tổng số: {len(assets):,} tài sản hoạt động  |  Thời gian xuất: {export_ts}",
+    )
     ws2.append(["STT", "Mã tài sản (ID)", "Tên tài sản", "Tòa", "Tầng", "Phòng", "Năm", "Xuất xứ", "ATS Động (%)", "Trạng thái"])
+    ws2.row_dimensions[3].height = 26
+    for cell in ws2[3]:
+        cell.fill = hdr_fill
+        cell.font = hdr_font
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+        cell.border = border_all
+
     for idx, (aid, a) in enumerate(assets.items(), 1):
+        ats_val = a.get("ATS_value") or 0
         ws2.append([
             idx,
             a.get("ID_assets"),
@@ -1023,14 +1162,57 @@ def admin_reports_export_excel():
             a.get("Room"),
             a.get("Year"),
             a.get("Origin"),
-            a.get("ATS_value"),
-            a.get("Status")
+            ats_val,
+            a.get("Status"),
         ])
+        r_idx = ws2.max_row
+        ws2.row_dimensions[r_idx].height = 21
+        for c_idx, cell in enumerate(ws2[r_idx], 1):
+            cell.border = border_all
+            cell.font = body_font
+            if r_idx % 2 == 0:
+                cell.fill = zebra_fill
+            if c_idx in (1, 4, 5, 6, 7, 9):
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+            else:
+                cell.alignment = Alignment(horizontal="left", vertical="center")
+            if c_idx == 9:
+                if ats_val >= 85:
+                    cell.fill = good_fill
+                    cell.font = good_font
+                elif ats_val >= 70:
+                    cell.fill = warn_fill
+                    cell.font = warn_font
+                else:
+                    cell.fill = bad_fill
+                    cell.font = bad_font
 
+    ws2.freeze_panes = "A4"
+    ws2.auto_filter.ref = f"A3:J{ws2.max_row}"
+    ws2_widths = [8, 22, 24, 8, 8, 10, 9, 14, 15, 20]
+    for c_idx, w in enumerate(ws2_widths, 1):
+        ws2.column_dimensions[openpyxl.utils.get_column_letter(c_idx)].width = w
+
+    # ==========================================
     # Sheet 3: Danh sách sự cố & Báo hỏng
+    # ==========================================
     ws3 = wb.create_sheet(title="Cảnh báo & Báo hỏng")
+    style_banner(
+        ws3,
+        11,
+        "DANH SÁCH CẢNH BÁO & BÁO HỎNG TÀI SẢN",
+        f"Tổng số: {len(alerts):,} bản ghi  |  Thời gian xuất: {export_ts}",
+    )
     ws3.append(["ID", "Mã báo cáo", "Mã tài sản", "Phòng đúng", "Phòng quét", "Loại cảnh báo", "Mô tả", "Trạng thái", "Thời gian", "Người báo", "Phản hồi BQT"])
+    ws3.row_dimensions[3].height = 26
+    for cell in ws3[3]:
+        cell.fill = hdr_fill
+        cell.font = hdr_font
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+        cell.border = border_all
+
     for al in alerts:
+        status_val = al["status"] or ""
         ws3.append([
             al["id"],
             al["report_code"] or "",
@@ -1039,11 +1221,38 @@ def admin_reports_export_excel():
             al["scanned_room"] or "",
             al["type_alert"] or "",
             al["description"] or "",
-            al["status"] or "",
+            status_val,
             al["time"] or "",
             al["user"] or "",
-            al["feedback_note"] or ""
+            al["feedback_note"] or "",
         ])
+        r_idx = ws3.max_row
+        ws3.row_dimensions[r_idx].height = 22
+        for c_idx, cell in enumerate(ws3[r_idx], 1):
+            cell.border = border_all
+            cell.font = body_font
+            if r_idx % 2 == 0:
+                cell.fill = zebra_fill
+            if c_idx in (1, 4, 5, 6, 8, 9, 10):
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+            else:
+                cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+            if c_idx == 8:
+                if status_val == "resolved":
+                    cell.fill = good_fill
+                    cell.font = good_font
+                elif status_val in ("open", "pending"):
+                    cell.fill = bad_fill
+                    cell.font = bad_font
+                else:
+                    cell.fill = warn_fill
+                    cell.font = warn_font
+
+    ws3.freeze_panes = "A4"
+    ws3.auto_filter.ref = f"A3:K{ws3.max_row}"
+    ws3_widths = [7, 19, 20, 12, 12, 15, 32, 14, 20, 15, 28]
+    for c_idx, w in enumerate(ws3_widths, 1):
+        ws3.column_dimensions[openpyxl.utils.get_column_letter(c_idx)].width = w
 
     buf = io.BytesIO()
     wb.save(buf)
