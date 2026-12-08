@@ -4,13 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>UTT AIMS | Đăng nhập</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v=20261204) }}">
   <style>
     body{min-height:100vh;display:grid;place-items:center;background:linear-gradient(125deg,#9e3009,#ef661d 47%,#ff9a55)}
     .login-wrap{width:min(920px,calc(100% - 32px));min-height:540px;display:grid;grid-template-columns:1.02fr .98fr;background:white;border-radius:25px;overflow:hidden;box-shadow:0 30px 75px rgba(92,31,7,.3);animation:rise .55s ease both}
     .login-side{padding:54px;color:white;background:linear-gradient(160deg,#202d43,#142034);position:relative;overflow:hidden}
     .login-side:after{content:'';position:absolute;width:350px;height:350px;border:1px solid rgba(255,255,255,.12);border-radius:50%;right:-110px;bottom:-150px}
-    .utt-logo{display:inline-grid;place-items:center;width:70px;height:70px;background:var(--orange);border-radius:18px;font-weight:800;letter-spacing:-2px;font-size:23px;box-shadow:0 12px 25px rgba(242,106,33,.34)}
+    .utt-logo{display:inline-flex;align-items:center;justify-content:center;width:72px;height:72px;padding:8px;border-radius:16px;background:#ffffff;box-shadow:0 12px 26px rgba(0,0,0,.22)}
+    .utt-logo img{width:100%;height:100%;object-fit:contain;display:block}
     .login-side h1{font-size:34px;margin:36px 0 15px;line-height:1.22}
     .login-side p{color:#bdc8d7;line-height:1.7;font-size:14px;max-width:320px}
     .login-panel{padding:54px 48px;display:flex;flex-direction:column;justify-content:center}
@@ -36,8 +37,8 @@
 <body>
   <main class="login-wrap">
     <section class="login-side">
-      <div class="utt-logo">UTT</div>
-      <h1>Asset Intelligence<br>Management System</h1>
+      <div class="utt-logo"><img src="{{ url_for('static', filename='utt-logo.svg') }}" alt="UTT Logo"></div>
+      <h1>Asset Identification<br>Monitoring System</h1>
       <p>Nền tảng quản lý tài sản thông minh dành cho Trường Đại học Công nghệ Giao thông vận tải.</p>
     </section>
     <section class="login-panel">
