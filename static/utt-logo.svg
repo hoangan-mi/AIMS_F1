@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" width="72" height="72" role="img" aria-label="UTT Logo">
+  <!-- Top U-shaped curved interchange -->
+  <path fill="#f58220" d="M24 10 H38 V26 C44 29, 53 31, 60 33 C67 31, 76 29, 82 26 V10 H96 V29 C86 35, 72 39, 60 42 C48 39, 34 35, 24 29 Z"/>
+  <!-- Lower bridge arch with two pillars -->
+  <path fill="#f58220" d="M60 46 C55 43, 43 42, 28 47 C16 51, 8 56, 4 60 V64 H20 C24 61, 29 58, 34 57 V64 H46 V52 C52 51, 57 51, 60 53 C63 51, 68 51, 74 52 V64 H86 V57 C91 58, 96 61, 100 64 H116 V60 C112 56, 104 51, 92 47 C77 42, 65 43, 60 46 Z"/>
+  <!-- Clean UTT text without underlines -->
+  <text x="60" y="90" text-anchor="middle" fill="#f58220" font-family="Be Vietnam Pro, Segoe UI, Arial, sans-serif" font-weight="800" font-size="22" letter-spacing="3">UTT</text>
+</svg>
