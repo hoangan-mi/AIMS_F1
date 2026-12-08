@@ -4,14 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AIMS | Tổng quan</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v=20261204) }}">
+  <script src="{{ url_for('static', filename='app.js', v=20261208) }}" defer></script>
 </head>
 <body>
 <div class="app-shell">
 <aside class="sidebar">
   <div class="brand">
     <span class="brand-mark">UTT</span>
-    <span class="brand-copy"><strong>AIMS</strong><small>ASSET INTELLIGENCE</small></span>
+    <span class="brand-copy"><strong>AIMS</strong><small>Asset Identification &amp; Monitoring System</small></span>
   </div>
   <a class="active" href="/">⌂ &nbsp;Tổng quan</a>
   <a href="/assets">▣ &nbsp;Danh sách tài sản</a>
@@ -44,21 +45,6 @@
   {% if session.current_room %}
   <div class="notice notice-success" style="margin-bottom:20px;">⌖ Phiên quét đang chọn: {{ session.current_room }}</div>
   {% endif %}
-
-  <div class="insight-grid" style="max-width:850px;margin-top:24px">
-    <div class="insight">
-      <span class="insight-label">Quy trình</span>
-      <span class="insight-value">Kiểm kê bằng mã QR</span>
-    </div>
-    <div class="insight">
-      <span class="insight-label">Cơ sở dữ liệu</span>
-      <span class="insight-value">SQLite thời gian thực</span>
-    </div>
-    <div class="insight">
-      <span class="insight-label">Hỗ trợ</span>
-      <span class="insight-value">Theo dõi cảnh báo tập trung</span>
-    </div>
-  </div>
 </main>
 </div>
 </body>
